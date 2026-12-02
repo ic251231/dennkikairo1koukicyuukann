@@ -19,9 +19,11 @@
   .grp{margin-bottom:18px}
   .lbl{font-weight:700;margin-bottom:8px;display:block;font-size:.94rem}
   .row{display:flex;flex-wrap:wrap;gap:8px}
-  .seg{flex:1 1 130px;padding:10px 12px;border:2px solid var(--bd);background:#fff;border-radius:10px;cursor:pointer;font-weight:600;font-size:.9rem;color:var(--txt);transition:.15s;text-align:center}
+  .seg{flex:1 1 120px;padding:10px 10px;border:2px solid var(--bd);background:#fff;border-radius:10px;cursor:pointer;font-weight:600;font-size:.88rem;color:var(--txt);transition:.15s;text-align:center}
   .seg:hover{border-color:var(--pri)}
   .seg.on{border-color:var(--pri);background:#eff6ff;color:var(--pri-d)}
+  .seg-sub{display:block;font-size:.74rem;font-weight:500;color:var(--mut);margin-top:2px}
+  .seg.on .seg-sub{color:var(--pri)}
   .btn-p{width:100%;padding:14px;border:none;border-radius:12px;background:var(--pri);color:#fff;font-size:1.02rem;font-weight:700;cursor:pointer;margin-top:8px}
   .btn-p:hover{background:var(--pri-d)}
   .btn-s{padding:10px 16px;border:2px solid var(--bd);border-radius:10px;background:#fff;color:var(--txt);font-weight:700;cursor:pointer;font-size:.9rem}
@@ -71,7 +73,6 @@
   .ov-svg{margin-top:8px;background:#fff;border:2px solid var(--ok);border-radius:10px;padding:6px;display:inline-block}
   .ov-svg svg{width:155px;height:auto;display:block}
 
-  /* 100点換算スコアボックス */
   .score{text-align:center;padding:20px;border-radius:14px;margin-bottom:18px;border:2px solid #bfdbfe;background:#eff6ff}
   .score.pass{background:#f0fdf4;border-color:#86efac}
   .score.fail{background:#fef2f2;border-color:#fca5a5}
@@ -112,33 +113,48 @@
   <!-- 設定画面 -->
   <div id="sc-setup" class="card">
     <h1>電気回路1 後期中間試験対策クイズ</h1>
-    <p class="sub">出題範囲：電気回路後期中間試験対策.pdf（後期(1)〜(5) 全40問）／ 回路図つき・赤点60点判定・0.6秒自動遷移</p>
+    <p class="sub">出題範囲：電気回路後期中間試験対策.pdf（後期(1)〜(5) 全49問）／ 回路図つき・赤点60点判定・0.6秒自動遷移</p>
 
     <div class="grp">
-      <span class="lbl">1. 問題数</span>
+      <span class="lbl">1. 出題範囲（プリント別）</span>
+      <div class="row" data-k="scope">
+        <button class="seg on" data-v="all">全範囲<span class="seg-sub">後期(1)〜(5) / 49問</span></button>
+        <button class="seg" data-v="1">後期(1)のみ<span class="seg-sub">RL・RC直列 / 14問</span></button>
+        <button class="seg" data-v="2">後期(2)のみ<span class="seg-sub">RLC直列 / 10問</span></button>
+        <button class="seg" data-v="3">後期(3)のみ<span class="seg-sub">RL・RC並列 / 12問</span></button>
+        <button class="seg" data-v="4">後期(4)のみ<span class="seg-sub">RLC並列 / 5問</span></button>
+        <button class="seg" data-v="5">後期(5)のみ<span class="seg-sub">直列共振 / 8問</span></button>
+      </div>
+    </div>
+
+    <div class="grp">
+      <span class="lbl">2. 問題数</span>
       <div class="row" data-k="count">
         <button class="seg" data-v="5">5問</button>
         <button class="seg on" data-v="10">10問</button>
         <button class="seg" data-v="20">20問</button>
-        <button class="seg" data-v="all">全問 (40問)</button>
+        <button id="btn-all-cnt" class="seg" data-v="all">全問 (49問)</button>
       </div>
     </div>
+
     <div class="grp">
-      <span class="lbl">2. 出題順</span>
+      <span class="lbl">3. 出題順</span>
       <div class="row" data-k="random">
         <button class="seg on" data-v="true">ランダム出題</button>
         <button class="seg" data-v="false">ランダム無し（順番通り）</button>
       </div>
     </div>
+
     <div class="grp">
-      <span class="lbl">3. 数値モード</span>
+      <span class="lbl">4. 数値モード</span>
       <div class="row" data-k="vary">
         <button class="seg on" data-v="false">数値を変えない（プリント通り）</button>
         <button class="seg" data-v="true">数値を変える（類題生成）</button>
       </div>
     </div>
+
     <div class="grp">
-      <span class="lbl">4. 回答方式</span>
+      <span class="lbl">5. 回答方式</span>
       <div class="row" data-k="mode">
         <button class="seg on" data-v="choice">4択（選択肢式）</button>
         <button class="seg" data-v="input">数字を入力式（ベクトル図は4択）</button>
@@ -297,7 +313,7 @@ function circuitSVG(type, p={}) {
 }
 
 // ========================
-// SVGベクトル図描画（ユニークIDでマーカー消失を防止）
+// SVGベクトル図描画
 // ========================
 function vecSVG(vecs) {
   const id = ++svgUid;
@@ -365,7 +381,7 @@ function checkNumAndUnit(raw, expectedNum, expectedUnit, allowAbs=false) {
 }
 
 // ========================
-// 全40問生成
+// 全49問生成（プリント番号 sec 付き）
 // ========================
 function buildQuestions(vary) {
   const Q = [];
@@ -378,11 +394,11 @@ function buildQuestions(vary) {
     const cir = circuitSVG("rl_s", {V:`${V}V`, R:`R=${R}Ω`, XL:`XL=${XLc}√3Ω`});
     const src = "後期(1)プリント 問題1（授業資料 演習問題 後期(1) 解答例 p.12〜14 解説あり ※資料は数値違い）";
 
-    Q.push({tag:"後期(1) 問1 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。",ans:`${Z}`,num:Z,unit:"Ω",
+    Q.push({sec:"1",tag:"後期(1) 問1 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。",ans:`${Z}`,num:Z,unit:"Ω",
       ch:shuf([`${Z} Ω`,`${R}√3 Ω`,`${Z*2} Ω`,`${R+XLc} Ω`]),ansC:`${Z} Ω`,
       exp:`Z = √(R² + XL²)\n  = √(${R}² + (${XLc}√3)²) = √(${R*R} + ${XLc*XLc*3}) = √${Z*Z} = ${Z} [Ω]`,src});
 
-    Q.push({tag:"後期(1) 問1 a) 図",type:"vec",cond,cir,text:"R、XL、Z のベクトル図として正しいものを選べ。",
+    Q.push({sec:"1",tag:"後期(1) 問1 a) 図",type:"vec",cond,cir,text:"R、XL、Z のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にR、上にXL、右上にZ",ok:true,vecs:[{dx:.9,dy:0,l:"R",ly:14},{dx:0,dy:.95,l:"XL",c:"#2563eb",lx:5,ly:4},{dx:.9,dy:.95,l:"Z",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にR、下にXL、右下にZ",ok:false,vecs:[{dx:.9,dy:0,l:"R",ly:-5},{dx:0,dy:-.95,l:"XL",c:"#2563eb",lx:5,ly:6},{dx:.9,dy:-.95,l:"Z",c:"#dc2626",b:1,lx:5,ly:8}]},
@@ -391,23 +407,23 @@ function buildQuestions(vary) {
       ]),
       exp:`R を右向き、誘導リアクタンス XL を上向きに描き、その合成ベクトル Z を右上向きに描きます（授業資料 p.12）。`,src});
 
-    Q.push({tag:"後期(1) 問1 b)",type:"num",cond,cir,text:"電流 I を求めよ。",ans:`${I}`,num:I,unit:"A",
+    Q.push({sec:"1",tag:"後期(1) 問1 b)",type:"num",cond,cir,text:"電流 I を求めよ。",ans:`${I}`,num:I,unit:"A",
       ch:shuf([`${I} A`,`${I*2} A`,`${I/2} A`,`${I}√3 A`]),ansC:`${I} A`,
       exp:`I = V / Z = ${V} / ${Z} = ${I} [A]`,src});
 
-    Q.push({tag:"後期(1) 問1 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。",ans:`${VR}`,num:VR,unit:"V",
+    Q.push({sec:"1",tag:"後期(1) 問1 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。",ans:`${VR}`,num:VR,unit:"V",
       ch:shuf([`${VR} V`,`${VLc}√3 V`,`${V} V`,`${VR/2} V`]),ansC:`${VR} V`,
       exp:`VR = I R = ${I} × ${R} = ${VR} [V]`,src});
 
-    Q.push({tag:"後期(1) 問1 d)",type:"num",cond,cir,text:"誘導リアクタンス XL の電圧降下 VL を求めよ。（無理数はそのまま）",ans:`${VLc}√3`,num:VLc*Math.sqrt(3),unit:"V",
+    Q.push({sec:"1",tag:"後期(1) 問1 d)",type:"num",cond,cir,text:"誘導リアクタンス XL の電圧降下 VL を求めよ。（無理数はそのまま）",ans:`${VLc}√3`,num:VLc*Math.sqrt(3),unit:"V",
       ch:shuf([`${VLc}√3 V`,`${VR} V`,`${VLc} V`,`${VLc}√2 V`]),ansC:`${VLc}√3 V`,
       exp:`VL = I XL = ${I} × ${XLc}√3 = ${VLc}√3 [V]`,src});
 
-    Q.push({tag:"後期(1) 問1 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",ans:`60`,num:60,unit:"°",
+    Q.push({sec:"1",tag:"後期(1) 問1 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",ans:`60`,num:60,unit:"°",
       ch:shuf([`60° (π/3)`,`30° (π/6)`,`45° (π/4)`,`90° (π/2)`]),ansC:`60° (π/3)`,
       exp:`tanθ = VL / VR = (${VLc}√3) / ${VR} = √3\nθ = tan⁻¹(√3) = π/3 = 60°`,src});
 
-    Q.push({tag:"後期(1) 問1 e) 図",type:"vec",cond,cir,text:"VR、VL、V、I のベクトル図として正しいものを選べ。",
+    Q.push({sec:"1",tag:"後期(1) 問1 e) 図",type:"vec",cond,cir,text:"VR、VL、V、I のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にI・VR、上にVL、右上にV",ok:true,vecs:[{dx:1.05,dy:0,l:"I",c:"#16a34a",ly:14},{dx:.8,dy:0,l:"VR",ly:-5},{x1:.8,y1:0,dx:0,dy:.95,l:"VL",c:"#2563eb",lx:5,ly:4},{dx:.8,dy:.95,l:"V",c:"#dc2626",b:1,lx:-14,ly:4}]},
         {l:"右にI・VR、下にVL、右下にV",ok:false,vecs:[{dx:1.05,dy:0,l:"I",c:"#16a34a",ly:-5},{dx:.8,dy:0,l:"VR",ly:14},{x1:.8,y1:0,dx:0,dy:-.95,l:"VL",c:"#2563eb",lx:5,ly:6},{dx:.8,dy:-.95,l:"V",c:"#dc2626",b:1,lx:-14,ly:8}]},
@@ -425,11 +441,11 @@ function buildQuestions(vary) {
     const cir = circuitSVG("rc_s", {V:`${V}V`, R:`R=${R}Ω`, XC:`XC=${XC}Ω`});
     const src = "後期(1)プリント 問題2（授業資料 演習問題 後期(1) 解答例 p.15〜17 解説あり）";
 
-    Q.push({tag:"後期(1) 問2 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。（無理数はそのまま）",ans:`${a}√2`,num:a*Math.sqrt(2),unit:"Ω",
+    Q.push({sec:"1",tag:"後期(1) 問2 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。（無理数はそのまま）",ans:`${a}√2`,num:a*Math.sqrt(2),unit:"Ω",
       ch:shuf([`${a}√2 Ω`,`${a*2} Ω`,`${a}√3 Ω`,`${a} Ω`]),ansC:`${a}√2 Ω`,
       exp:`Z = √(R² + XC²)\n  = √(${R}² + ${XC}²) = √${2*a*a} = ${a}√2 [Ω]`,src});
 
-    Q.push({tag:"後期(1) 問2 a) 図",type:"vec",cond,cir,text:"R、XC、Z のベクトル図として正しいものを選べ。",
+    Q.push({sec:"1",tag:"後期(1) 問2 a) 図",type:"vec",cond,cir,text:"R、XC、Z のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にR、下にXC、右下にZ",ok:true,vecs:[{dx:.9,dy:0,l:"R",ly:-5},{dx:0,dy:-.9,l:"XC",c:"#2563eb",lx:5,ly:6},{dx:.9,dy:-.9,l:"Z",c:"#dc2626",b:1,lx:5,ly:8}]},
         {l:"右にR、上にXC、右上にZ",ok:false,vecs:[{dx:.9,dy:0,l:"R",ly:14},{dx:0,dy:.9,l:"XC",c:"#2563eb",lx:5,ly:4},{dx:.9,dy:.9,l:"Z",c:"#dc2626",b:1,lx:5,ly:4}]},
@@ -438,23 +454,23 @@ function buildQuestions(vary) {
       ]),
       exp:`R を右向き、容量リアクタンス XC を下向きに描き、合成インピーダンス Z を右下向きに描きます（授業資料 p.15）。`,src});
 
-    Q.push({tag:"後期(1) 問2 b)",type:"num",cond,cir,text:"電流 I を求めよ。（無理数はそのまま）",ans:`${Ic}√2`,num:Ic*Math.sqrt(2),unit:"A",
+    Q.push({sec:"1",tag:"後期(1) 問2 b)",type:"num",cond,cir,text:"電流 I を求めよ。（無理数はそのまま）",ans:`${Ic}√2`,num:Ic*Math.sqrt(2),unit:"A",
       ch:shuf([`${Ic}√2 A`,`${Ic*2} A`,`${Ic} A`,`${Ic}√3 A`]),ansC:`${Ic}√2 A`,
       exp:`I = V / Z = ${V} / (${a}√2) = ${Ic}√2 [A]`,src});
 
-    Q.push({tag:"後期(1) 問2 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。（無理数はそのまま）",ans:`${VRc}√2`,num:VRc*Math.sqrt(2),unit:"V",
+    Q.push({sec:"1",tag:"後期(1) 問2 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。（無理数はそのまま）",ans:`${VRc}√2`,num:VRc*Math.sqrt(2),unit:"V",
       ch:shuf([`${VRc}√2 V`,`${V} V`,`${VRc} V`,`${VRc*2} V`]),ansC:`${VRc}√2 V`,
       exp:`VR = I R = ${Ic}√2 × ${R} = ${VRc}√2 [V]`,src});
 
-    Q.push({tag:"後期(1) 問2 d)",type:"num",cond,cir,text:"容量リアクタンス XC の電圧降下 VC を求めよ。（無理数はそのまま）",ans:`${VRc}√2`,num:VRc*Math.sqrt(2),unit:"V",
+    Q.push({sec:"1",tag:"後期(1) 問2 d)",type:"num",cond,cir,text:"容量リアクタンス XC の電圧降下 VC を求めよ。（無理数はそのまま）",ans:`${VRc}√2`,num:VRc*Math.sqrt(2),unit:"V",
       ch:shuf([`${VRc}√2 V`,`${V} V`,`${VRc} V`,`${VRc}√3 V`]),ansC:`${VRc}√2 V`,
       exp:`VC = I XC = ${Ic}√2 × ${XC} = ${VRc}√2 [V]`,src});
 
-    Q.push({tag:"後期(1) 問2 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",inHint:"（遅れ位相なので -45° が基本、45° でも正解扱い）",ans:`-45`,num:-45,allowAbs:true,unit:"°",
+    Q.push({sec:"1",tag:"後期(1) 問2 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",inHint:"（遅れ位相なので -45° が基本、45° でも正解扱い）",ans:`-45`,num:-45,allowAbs:true,unit:"°",
       ch:shuf([`-45° (-π/4 遅れ)`,`45° (+π/4 進み)`,`-30° (-π/6 遅れ)`,`-60° (-π/3 遅れ)`]),ansC:`-45° (-π/4 遅れ)`,
       exp:`tanθ = VC / VR = (-${VRc}√2) / (${VRc}√2) = -1\nθ = tan⁻¹(-1) = -π/4 = -45°（電圧が電流より45°遅れ）`,src});
 
-    Q.push({tag:"後期(1) 問2 e) 図",type:"vec",cond,cir,text:"VR、VC、V、I のベクトル図として正しいものを選べ。",
+    Q.push({sec:"1",tag:"後期(1) 問2 e) 図",type:"vec",cond,cir,text:"VR、VC、V、I のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にI・VR、下にVC、右下にV",ok:true,vecs:[{dx:1.05,dy:0,l:"I",c:"#16a34a",ly:-5},{dx:.8,dy:0,l:"VR",ly:14},{x1:.8,y1:0,dx:0,dy:-.9,l:"VC",c:"#2563eb",lx:5,ly:6},{dx:.8,dy:-.9,l:"V",c:"#dc2626",b:1,lx:-14,ly:8}]},
         {l:"右にI・VR、上にVC、右上にV",ok:false,vecs:[{dx:1.05,dy:0,l:"I",c:"#16a34a",ly:14},{dx:.8,dy:0,l:"VR",ly:-5},{x1:.8,y1:0,dx:0,dy:.9,l:"VC",c:"#2563eb",lx:5,ly:4},{dx:.8,dy:.9,l:"V",c:"#dc2626",b:1,lx:-14,ly:4}]},
@@ -472,7 +488,7 @@ function buildQuestions(vary) {
     const cir = circuitSVG("rlc_s", {V:`${V}V`, XC:"C=100μF", XL:"L=100mH", R:`R=${R}Ω`});
     const src = "後期(2)プリント 問題1（授業資料 演習問題 後期(2) 解答例 p.11 解説あり）";
 
-    Q.push({tag:"後期(2) 問1",type:"num",cond,cir,text:"回路に流れる電流 I を求めよ。",ans:Istr,num:I,unit:"A",
+    Q.push({sec:"2",tag:"後期(2) 問1",type:"num",cond,cir,text:"回路に流れる電流 I を求めよ。",ans:Istr,num:I,unit:"A",
       ch:shuf([`${Istr} A`,`${(I*2).toFixed(1)} A`,`${(I/2).toFixed(2)} A`,`${(V/(R+31.4)).toFixed(2)} A`]),ansC:`${Istr} A`,
       exp:`XL = ωL = 2πfL = 2π×50×100×10⁻³ = 31.4 [Ω]\nXC = 1/(ωC) = 1/(2πfC) = 1/(2π×50×100×10⁻⁶) = 31.8 [Ω]\nZ = √(R² + (XL - XC)²) = √(${R}² + (31.4 - 31.8)²) ≒ ${R} [Ω]\nI = V / Z = ${V} / ${R} = ${Istr} [A]`,src});
   }
@@ -485,11 +501,11 @@ function buildQuestions(vary) {
     const cir = circuitSVG("rlc_s", {V:`${V}V`, XC:`XC=${XC}Ω`, XL:`XL=${XL}Ω`, R:`R=${Rc}√3Ω`});
     const src = "後期(2)プリント 問題2（授業資料 演習問題 後期(2) 解答例・ヒント p.12〜13 解説あり）";
 
-    Q.push({tag:"後期(2) 問2 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。",ans:`${Z}`,num:Z,unit:"Ω",
+    Q.push({sec:"2",tag:"後期(2) 問2 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。",ans:`${Z}`,num:Z,unit:"Ω",
       ch:shuf([`${Z} Ω`,`${a}√3 Ω`,`${Z+a} Ω`,`${a*3} Ω`]),ansC:`${Z} Ω`,
       exp:`Z = √(R² + (XL - XC)²)\n  = √((${Rc}√3)² + (${XL} - ${XC})²) = √(${3*a*a} + ${a*a}) = √${4*a*a} = ${Z} [Ω]`,src});
 
-    Q.push({tag:"後期(2) 問2 a) 図",type:"vec",cond,cir,text:"R、XL、XC、Z のベクトル図として正しいものを選べ。",
+    Q.push({sec:"2",tag:"後期(2) 問2 a) 図",type:"vec",cond,cir,text:"R、XL、XC、Z のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にR、上にXL、下に短いXC、右上にZ",ok:true,vecs:[{dx:.9,dy:0,l:"R",ly:14},{dx:0,dy:1,l:"XL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.5,l:"XC",c:"#16a34a",lx:5,ly:6},{dx:.9,dy:.5,l:"Z",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にR、上に短いXL、下に長いXC、右下にZ",ok:false,vecs:[{dx:.9,dy:0,l:"R",ly:-5},{dx:0,dy:.5,l:"XL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-1,l:"XC",c:"#16a34a",lx:5,ly:6},{dx:.9,dy:-.5,l:"Z",c:"#dc2626",b:1,lx:5,ly:8}]},
@@ -498,31 +514,31 @@ function buildQuestions(vary) {
       ]),
       exp:`R は右向き、XL は上向き、XC は下向き。XL(${XL}) > XC(${XC}) なので合成 Z は右上向きになります（授業資料 p.12）。`,src});
 
-    Q.push({tag:"後期(2) 問2 b)",type:"num",cond,cir,text:"電流 I を求めよ。",ans:`${I}`,num:I,unit:"A",
+    Q.push({sec:"2",tag:"後期(2) 問2 b)",type:"num",cond,cir,text:"電流 I を求めよ。",ans:`${I}`,num:I,unit:"A",
       ch:shuf([`${I} A`,`${I*2} A`,`${I/2} A`,`${I}√3 A`]),ansC:`${I} A`,
       exp:`I = V / Z = ${V} / ${Z} = ${I} [A]`,src});
 
-    Q.push({tag:"後期(2) 問2 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。（無理数はそのまま）",ans:`${VRc}√3`,num:VRc*Math.sqrt(3),unit:"V",
+    Q.push({sec:"2",tag:"後期(2) 問2 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。（無理数はそのまま）",ans:`${VRc}√3`,num:VRc*Math.sqrt(3),unit:"V",
       ch:shuf([`${VRc}√3 V`,`${VL} V`,`${VC} V`,`${VRc} V`]),ansC:`${VRc}√3 V`,
       exp:`VR = I R = ${I} × ${Rc}√3 = ${VRc}√3 [V]`,src});
 
-    Q.push({tag:"後期(2) 問2 d)",type:"num",cond,cir,text:"誘導リアクタンス XL の電圧降下 VL を求めよ。",ans:`${VL}`,num:VL,unit:"V",
+    Q.push({sec:"2",tag:"後期(2) 問2 d)",type:"num",cond,cir,text:"誘導リアクタンス XL の電圧降下 VL を求めよ。",ans:`${VL}`,num:VL,unit:"V",
       ch:shuf([`${VL} V`,`${VC} V`,`${VL/2} V`,`${VRc}√3 V`]),ansC:`${VL} V`,
       exp:`VL = I XL = ${I} × ${XL} = ${VL} [V]`,src});
 
-    Q.push({tag:"後期(2) 問2 e)",type:"num",cond,cir,text:"容量リアクタンス XC の電圧降下 VC を求めよ。",ans:`${VC}`,num:VC,unit:"V",
+    Q.push({sec:"2",tag:"後期(2) 問2 e)",type:"num",cond,cir,text:"容量リアクタンス XC の電圧降下 VC を求めよ。",ans:`${VC}`,num:VC,unit:"V",
       ch:shuf([`${VC} V`,`${VL} V`,`${VC*3} V`,`${VRc}√3 V`]),ansC:`${VC} V`,
       exp:`VC = I XC = ${I} × ${XC} = ${VC} [V]`,src});
 
-    Q.push({tag:"後期(2) 問2 f)",type:"num",cond,cir,text:"VR、VL、VC から電源電圧 V を求めよ。",ans:`${V}`,num:V,unit:"V",
+    Q.push({sec:"2",tag:"後期(2) 問2 f)",type:"num",cond,cir,text:"VR、VL、VC から電源電圧 V を求めよ。",ans:`${V}`,num:V,unit:"V",
       ch:shuf([`${V} V`,`${VL+VC} V`,`${VRc}√3 V`,`${V*2} V`]),ansC:`${V} V`,
       exp:`V = √(VR² + (VL - VC)²)\n  = √((${VRc}√3)² + (${VL} - ${VC})²) = √(${3*VRc*VRc} + ${(VL-VC)**2}) = ${V} [V]`,src});
 
-    Q.push({tag:"後期(2) 問2 g)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",ans:`30`,num:30,unit:"°",
+    Q.push({sec:"2",tag:"後期(2) 問2 g)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",ans:`30`,num:30,unit:"°",
       ch:shuf([`30°`,`60°`,`45°`,`90°`]),ansC:`30°`,
       exp:`θ = tan⁻¹((VL - VC) / VR)\n  = tan⁻¹((${VL} - ${VC}) / (${VRc}√3)) = tan⁻¹(1/√3) = 30°`,src});
 
-    Q.push({tag:"後期(2) 問2 g) 図",type:"vec",cond,cir,text:"VR、VL、VC、V、I のベクトル図として正しいものを選べ。",
+    Q.push({sec:"2",tag:"後期(2) 問2 g) 図",type:"vec",cond,cir,text:"VR、VL、VC、V、I のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にI・VR、上にVL、下に短いVC、右上にV",ok:true,vecs:[{dx:.75,dy:0,l:"I",c:"#16a34a",ly:14},{dx:1.0,dy:0,l:"VR",ly:-5},{dx:0,dy:1,l:"VL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.5,l:"VC",c:"#0891b2",lx:5,ly:6},{dx:1.0,dy:.5,l:"V",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にI・VR、上に短いVL、下に長いVC、右下にV",ok:false,vecs:[{dx:.75,dy:0,l:"I",c:"#16a34a",ly:-5},{dx:1.0,dy:0,l:"VR",ly:14},{dx:0,dy:.5,l:"VL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-1,l:"VC",c:"#0891b2",lx:5,ly:6},{dx:1.0,dy:-.5,l:"V",c:"#dc2626",b:1,lx:5,ly:8}]},
@@ -540,11 +556,11 @@ function buildQuestions(vary) {
     const cir = circuitSVG("rl_p", {V:"V", R:`${a}√2Ω`, XL:`${a}√2Ω`});
     const src = "後期(3)プリント 問題1（授業資料 演習問題 後期(3) 解答例 p.14 解説あり）";
 
-    Q.push({tag:"後期(3) 問1 a)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",ans:Yf,num:Yv,unit:"S",
+    Q.push({sec:"3",tag:"後期(3) 問1 a)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",ans:Yf,num:Yv,unit:"S",
       ch:shuf([`${Yf} S`,`${a}√2 S`,`${Yv*2} S`,`1/${a*2} S`]),ansC:`${Yf} S`,
       exp:`Y = 1/Z = √((1/R)² + (1/XL)²)\n  = √((1/(${a}√2))² + (1/(${a}√2))²) = ${Yf} [S]`,src});
 
-    Q.push({tag:"後期(3) 問1 a) 図",type:"vec",cond,cir,text:"YR、YL、Y のベクトル図として正しいものを選べ。",
+    Q.push({sec:"3",tag:"後期(3) 問1 a) 図",type:"vec",cond,cir,text:"YR、YL、Y のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にV・YR、下にYL、右下にY",ok:true,vecs:[{dx:.9,dy:0,l:"YR(V)",ly:-5},{dx:0,dy:-.9,l:"YL",c:"#2563eb",lx:5,ly:6},{dx:.9,dy:-.9,l:"Y",c:"#dc2626",b:1,lx:5,ly:8}]},
         {l:"右にV・YR、上にYL、右上にY",ok:false,vecs:[{dx:.9,dy:0,l:"YR(V)",ly:14},{dx:0,dy:.9,l:"YL",c:"#2563eb",lx:5,ly:4},{dx:.9,dy:.9,l:"Y",c:"#dc2626",b:1,lx:5,ly:4}]},
@@ -553,11 +569,11 @@ function buildQuestions(vary) {
       ]),
       exp:`並列回路のアドミタンスでは YR を右向き、誘導性アドミタンス YL を下向きに描き、合成 Y は右下向きになります（授業資料 p.14）。`,src});
 
-    Q.push({tag:"後期(3) 問1 b)",type:"num",cond,cir,text:`IR = ${b}√2 [A]、IL = ${b}√2 [A] のとき、全電流 I を求めよ。`,ans:`${I}`,num:I,unit:"A",
+    Q.push({sec:"3",tag:"後期(3) 問1 b)",type:"num",cond,cir,text:`IR = ${b}√2 [A]、IL = ${b}√2 [A] のとき、全電流 I を求めよ。`,ans:`${I}`,num:I,unit:"A",
       ch:shuf([`${I} A`,`${b*2}√2 A`,`${b}√2 A`,`${I*2} A`]),ansC:`${I} A`,
       exp:`I = √(IR² + IL²) = √((${b}√2)² + (${b}√2)²) = ${I} [A]`,src});
 
-    Q.push({tag:"後期(3) 問1 b) 図",type:"vec",cond,cir,text:"IR、IL、I のベクトル図として正しいものを選べ。",
+    Q.push({sec:"3",tag:"後期(3) 問1 b) 図",type:"vec",cond,cir,text:"IR、IL、I のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にV・IR、下にIL、右下にI",ok:true,vecs:[{dx:.9,dy:0,l:"IR(V)",ly:-5},{dx:0,dy:-.9,l:"IL",c:"#2563eb",lx:5,ly:6},{dx:.9,dy:-.9,l:"I",c:"#dc2626",b:1,lx:5,ly:8}]},
         {l:"右にV・IR、上にIL、右上にI",ok:false,vecs:[{dx:.9,dy:0,l:"IR(V)",ly:14},{dx:0,dy:.9,l:"IL",c:"#2563eb",lx:5,ly:4},{dx:.9,dy:.9,l:"I",c:"#dc2626",b:1,lx:5,ly:4}]},
@@ -566,11 +582,11 @@ function buildQuestions(vary) {
       ]),
       exp:`電圧 V を基準（右向き）とし、IR は同相（右向き）、コイル電流 IL は90°遅れ（下向き）、全電流 I は右下向きになります（授業資料 p.14）。`,src});
 
-    Q.push({tag:"後期(3) 問1 c)",type:"num",cond,cir,text:"VR、VL、電源電圧 V の値を求めよ。（並列なのですべて同じ値）",ans:`${V}`,num:V,unit:"V",
+    Q.push({sec:"3",tag:"後期(3) 問1 c)",type:"num",cond,cir,text:"VR、VL、電源電圧 V の値を求めよ。（並列なのですべて同じ値）",ans:`${V}`,num:V,unit:"V",
       ch:shuf([`${V} V`,`${V/2} V`,`${V}√2 V`,`${V*2} V`]),ansC:`${V} V`,
       exp:`VR = R IR = ${a}√2 × ${b}√2 = ${V} [V]\nVL = XL IL = ${a}√2 × ${b}√2 = ${V} [V]\nV = Z I = I / Y = ${I} × ${a} = ${V} [V]`,src});
 
-    Q.push({tag:"後期(3) 問1 c) 図",type:"vec",cond,cir,text:"並列回路における VR、VL、V の電圧ベクトル図として正しいものを選べ。",
+    Q.push({sec:"3",tag:"後期(3) 問1 c) 図",type:"vec",cond,cir,text:"並列回路における VR、VL、V の電圧ベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"VR、VL、V の3本すべて同じ長さで水平右向き",ok:true,vecs:[{y1:.28,dx:1.05,dy:0,l:"VR",c:"#dc2626",lx:5,ly:4},{y1:0,dx:1.05,dy:0,l:"VL",c:"#dc2626",lx:5,ly:4},{y1:-.28,dx:1.05,dy:0,l:"V",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にVR、上にVL、右上にV",ok:false,vecs:[{dx:.85,dy:0,l:"VR",ly:14},{dx:0,dy:.85,l:"VL",c:"#2563eb",lx:5,ly:4},{dx:.85,dy:.85,l:"V",c:"#dc2626",b:1,lx:5,ly:4}]},
@@ -590,11 +606,11 @@ function buildQuestions(vary) {
     const cir = circuitSVG("rc_p", {V:`${V}V`, R:`${R}Ω`, XC:`${XCs}Ω`});
     const src = "後期(3)プリント 問題2（授業資料 演習問題 後期(3) 解答例 解説あり）";
 
-    Q.push({tag:"後期(3) 問2 a)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",inHint:"（2√3/3 や 2/√3 いずれも可）",ans:Ydisp,num:Ynum,unit:"S",
+    Q.push({sec:"3",tag:"後期(3) 問2 a)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",inHint:"（2√3/3 や 2/√3 いずれも可）",ans:Ydisp,num:Ynum,unit:"S",
       ch:shuf([`${Ydisp} S`,`${a===1?"2":"1"} S`,`${a===1?"√3":"√3/2"} S`,`1/2 S`]),ansC:`${Ydisp} S`,
       exp:`Y = √((1/R)² + (1/XC)²)\n  = √((1/${R})² + (1/${XCs})²) = ${Ydisp} [S]`,src});
 
-    Q.push({tag:"後期(3) 問2 a) 図",type:"vec",cond,cir,text:"YR、YC、Y のベクトル図として正しいものを選べ。",
+    Q.push({sec:"3",tag:"後期(3) 問2 a) 図",type:"vec",cond,cir,text:"YR、YC、Y のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にYR、上にYC、右上にY",ok:true,vecs:[{dx:.95,dy:0,l:"YR",ly:14},{dx:0,dy:.6,l:"YC",c:"#2563eb",lx:5,ly:4},{dx:.95,dy:.6,l:"Y",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にYR、下にYC、右下にY",ok:false,vecs:[{dx:.95,dy:0,l:"YR",ly:-5},{dx:0,dy:-.6,l:"YC",c:"#2563eb",lx:5,ly:6},{dx:.95,dy:-.6,l:"Y",c:"#dc2626",b:1,lx:5,ly:8}]},
@@ -603,11 +619,11 @@ function buildQuestions(vary) {
       ]),
       exp:`コンデンサの電流は90°進むため、容量性アドミタンス YC は上向き、YR は右向き、合成 Y は右上向きになります（授業資料 解答例）。`,src});
 
-    Q.push({tag:"後期(3) 問2 b)",type:"num",cond,cir,text:`V = ${V} [V] のとき、全電流 I を求めよ。（無理数はそのまま）`,ans:`${Ic}√3`,num:Ic*Math.sqrt(3),unit:"A",
+    Q.push({sec:"3",tag:"後期(3) 問2 b)",type:"num",cond,cir,text:`V = ${V} [V] のとき、全電流 I を求めよ。（無理数はそのまま）`,ans:`${Ic}√3`,num:Ic*Math.sqrt(3),unit:"A",
       ch:shuf([`${Ic}√3 A`,`${IR} A`,`${ICc}√3 A`,`${Ic*2} A`]),ansC:`${Ic}√3 A`,
       exp:`I = Y V = (${Ydisp}) × ${V} = ${Ic}√3 [A]\n（各枝：IR = V/R = ${IR} [A]、IC = V/XC = ${ICc===1?"√3":ICc+"√3"} [A]）`,src});
 
-    Q.push({tag:"後期(3) 問2 b) 図",type:"vec",cond,cir,text:"IR、IC、I のベクトル図として正しいものを選べ。",
+    Q.push({sec:"3",tag:"後期(3) 問2 b) 図",type:"vec",cond,cir,text:"IR、IC、I のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にV・IR、上にIC、右上にI",ok:true,vecs:[{dx:.95,dy:0,l:"IR(V)",ly:14},{dx:0,dy:.6,l:"IC",c:"#2563eb",lx:5,ly:4},{dx:.95,dy:.6,l:"I",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にV・IR、下にIC、右下にI",ok:false,vecs:[{dx:.95,dy:0,l:"IR(V)",ly:-5},{dx:0,dy:-.6,l:"IC",c:"#2563eb",lx:5,ly:6},{dx:.95,dy:-.6,l:"I",c:"#dc2626",b:1,lx:5,ly:8}]},
@@ -616,11 +632,11 @@ function buildQuestions(vary) {
       ]),
       exp:`電圧 V を右向き（基準）とし、IR は同相（右向き）、IC は90°進み（上向き）、全電流 I は右上向きになります（授業資料 解答例）。`,src});
 
-    Q.push({tag:"後期(3) 問2 c)",type:"num",cond,cir,text:"VR、VC、電源電圧 V の値を求めよ。",ans:`${V}`,num:V,unit:"V",
+    Q.push({sec:"3",tag:"後期(3) 問2 c)",type:"num",cond,cir,text:"VR、VC、電源電圧 V の値を求めよ。",ans:`${V}`,num:V,unit:"V",
       ch:shuf([`${V} V`,`${V*2} V`,`${Ic}√3 V`,`${V/3} V`]),ansC:`${V} V`,
       exp:`VR = R IR = ${R} × ${IR} = ${V} [V]\nVC = XC IC = ${XCs} × ${ICc===1?"√3":ICc+"√3"} = ${V} [V]\nV = I / Y = ${V} [V]`,src});
 
-    Q.push({tag:"後期(3) 問2 c) 図",type:"vec",cond,cir,text:"並列回路における VR、VC、V の電圧ベクトル図として正しいものを選べ。",
+    Q.push({sec:"3",tag:"後期(3) 問2 c) 図",type:"vec",cond,cir,text:"並列回路における VR、VC、V の電圧ベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"VR、VC、V の3本すべて同じ長さで水平右向き",ok:true,vecs:[{y1:.28,dx:1.05,dy:0,l:"VR",c:"#dc2626",lx:5,ly:4},{y1:0,dx:1.05,dy:0,l:"VC",c:"#dc2626",lx:5,ly:4},{y1:-.28,dx:1.05,dy:0,l:"V",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にVR、下にVC、右下にV",ok:false,vecs:[{dx:.85,dy:0,l:"VR",ly:-5},{dx:0,dy:-.85,l:"VC",c:"#2563eb",lx:5,ly:6},{dx:.85,dy:-.85,l:"V",c:"#dc2626",b:1,lx:5,ly:8}]},
@@ -638,11 +654,11 @@ function buildQuestions(vary) {
     const cir = circuitSVG("rlc_p", {V:`${Vc}√3`, R:"R", XL:"XL", XC:"XC"});
     const src = "後期(4)プリント 問題1（後期第6回授業資料 演習問題 後期(4) 解答例 解説あり）";
 
-    Q.push({tag:"後期(4) 問1 (1)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",ans:`2`,num:2,unit:"S",
+    Q.push({sec:"4",tag:"後期(4) 問1 (1)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",ans:`2`,num:2,unit:"S",
       ch:shuf([`2 S`,`√3 S`,`4 S`,`2√3 S`]),ansC:`2 S`,
       exp:`YR = 1/R = 1 [S]、YL = 1/XL = √3 [S]、YC = 1/XC = 2√3 [S]\nY = √(YR² + (YC - YL)²)\n  = √(1² + (2√3 - √3)²) = √(1 + 3) = 2 [S]`,src});
 
-    Q.push({tag:"後期(4) 問1 (1) 図",type:"vec",cond,cir,text:"YR、YL、YC、Y のベクトル図として正しいものを選べ。",
+    Q.push({sec:"4",tag:"後期(4) 問1 (1) 図",type:"vec",cond,cir,text:"YR、YL、YC、Y のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にYR、上にYC(2√3)、下にYL(√3)、右上にY",ok:true,vecs:[{dx:.65,dy:0,l:"YR",ly:14},{dx:0,dy:1.05,l:"YC",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.55,l:"YL",c:"#16a34a",lx:5,ly:6},{dx:.65,dy:.55,l:"Y",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にYR、上にYL、下にYC、右上にY",ok:false,vecs:[{dx:.65,dy:0,l:"YR",ly:14},{dx:0,dy:1.05,l:"YL",c:"#16a34a",lx:5,ly:4},{dx:0,dy:-.55,l:"YC",c:"#2563eb",lx:5,ly:6},{dx:.65,dy:.55,l:"Y",c:"#dc2626",b:1,lx:5,ly:4}]},
@@ -651,11 +667,11 @@ function buildQuestions(vary) {
       ]),
       exp:`YR=1（右）、YC=2√3（上）、YL=√3（下）。YC - YL = √3 が上に残るため、合成 Y は右上向きになります（後期第6回授業資料）。`,src});
 
-    Q.push({tag:"後期(4) 問1 (2)",type:"num",cond,cir,text:`V = ${Vc}√3 [V] のとき、全電流 I を求めよ。（無理数はそのまま）`,ans:`${Ic}√3`,num:Ic*Math.sqrt(3),unit:"A",
+    Q.push({sec:"4",tag:"後期(4) 問1 (2)",type:"num",cond,cir,text:`V = ${Vc}√3 [V] のとき、全電流 I を求めよ。（無理数はそのまま）`,ans:`${Ic}√3`,num:Ic*Math.sqrt(3),unit:"A",
       ch:shuf([`${Ic}√3 A`,`${IC} A`,`${IL} A`,`${Vc}√3 A`]),ansC:`${Ic}√3 A`,
       exp:`IR = YR・V = 1 × ${Vc}√3 = ${IRc}√3 [A]\nIL = YL・V = √3 × ${Vc}√3 = ${IL} [A]\nIC = YC・V = 2√3 × ${Vc}√3 = ${IC} [A]\nI = Y・V = 2 × ${Vc}√3 = ${Ic}√3 [A]`,src});
 
-    Q.push({tag:"後期(4) 問1 (2) 図",type:"vec",cond,cir,text:"IR、IL、IC、I のベクトル図として正しいものを選べ。",
+    Q.push({sec:"4",tag:"後期(4) 問1 (2) 図",type:"vec",cond,cir,text:"IR、IL、IC、I のベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にIR、上にIC、下に短いIL、右上にI",ok:true,vecs:[{dx:.65,dy:0,l:"IR",ly:14},{dx:0,dy:1.05,l:"IC",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.55,l:"IL",c:"#16a34a",lx:5,ly:6},{dx:.65,dy:.55,l:"I",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にIR、上にIL、下にIC、右上にI",ok:false,vecs:[{dx:.65,dy:0,l:"IR",ly:14},{dx:0,dy:1.05,l:"IL",c:"#16a34a",lx:5,ly:4},{dx:0,dy:-.55,l:"IC",c:"#2563eb",lx:5,ly:6},{dx:.65,dy:.55,l:"I",c:"#dc2626",b:1,lx:5,ly:4}]},
@@ -664,7 +680,7 @@ function buildQuestions(vary) {
       ]),
       exp:`IR（右）、IC=${IC}（上）、IL=${IL}（下）。IC > IL なので合成電流 I は右上向きになります（後期第6回授業資料）。`,src});
 
-    Q.push({tag:"後期(4) 問1 (3)",type:"num",cond,cir,text:"V と I の位相差 θ を求めよ。",ans:`60`,num:60,unit:"°",
+    Q.push({sec:"4",tag:"後期(4) 問1 (3)",type:"num",cond,cir,text:"V と I の位相差 θ を求めよ。",ans:`60`,num:60,unit:"°",
       ch:shuf([`60°`,`30°`,`45°`,`90°`]),ansC:`60°`,
       exp:`θ = tan⁻¹((IC - IL) / IR)\n  = tan⁻¹((${IC} - ${IL}) / (${IRc}√3)) = tan⁻¹(√3) = 60°`,src});
   }
@@ -684,19 +700,19 @@ function buildQuestions(vary) {
     const cir = circuitSVG("rlc_res", {V:`${p.V}V`, C:`${p.C}μF`, L:`${p.L}mH`, R:`${p.R}Ω`});
     const src = "後期(5)プリント 問題1（授業資料 演習問題 後期(5) 解答例 p.11〜12 解説あり）";
 
-    Q.push({tag:"後期(5) 問1 a)",type:"num",cond,cir,text:"共振角周波数 ω₀ を求めよ。",inHint:"（5000 や 5×10^3 どちらも可）",ans:`${w0}`,num:w0,unit:"rad/s",
+    Q.push({sec:"5",tag:"後期(5) 問1 a)",type:"num",cond,cir,text:"共振角周波数 ω₀ を求めよ。",inHint:"（5000 や 5×10^3 どちらも可）",ans:`${w0}`,num:w0,unit:"rad/s",
       ch:shuf([`${p.w0s} rad/s (${w0})`,`${w0/2} rad/s`,`${w0*2} rad/s`,`${w0/10} rad/s`]),ansC:`${p.w0s} rad/s (${w0})`,
       exp:`ω₀ = 1 / √(LC)\n   = 1 / √(${p.L}×10⁻³ × ${p.C}×10⁻⁶) = ${p.w0s} (= ${w0}) [rad/s]`,src});
 
-    Q.push({tag:"後期(5) 問1 b)",type:"num",cond,cir,text:"共振時の誘導リアクタンス XL（= 容量リアクタンス XC）を求めよ。",ans:`${XL}`,num:XL,unit:"Ω",
+    Q.push({sec:"5",tag:"後期(5) 問1 b)",type:"num",cond,cir,text:"共振時の誘導リアクタンス XL（= 容量リアクタンス XC）を求めよ。",ans:`${XL}`,num:XL,unit:"Ω",
       ch:shuf([`${XL} Ω`,`${p.R} Ω`,`${XL*2} Ω`,`${XL/2} Ω`]),ansC:`${XL} Ω`,
       exp:`XL = ω₀L = ${p.w0s} × ${p.L}×10⁻³ = ${XL} [Ω]\nXC = 1/(ω₀C) = 1/(${p.w0s} × ${p.C}×10⁻⁶) = ${XL} [Ω]`,src});
 
-    Q.push({tag:"後期(5) 問1 b)",type:"num",cond,cir,text:"共振時の合成インピーダンス Z を求めよ。",ans:`${Z}`,num:Z,unit:"Ω",
+    Q.push({sec:"5",tag:"後期(5) 問1 b)",type:"num",cond,cir,text:"共振時の合成インピーダンス Z を求めよ。",ans:`${Z}`,num:Z,unit:"Ω",
       ch:shuf([`${Z} Ω`,`${XL} Ω`,`${Z+XL} Ω`,`0 Ω`]),ansC:`${Z} Ω`,
       exp:`Z = √(R² + (XL - XC)²) = √(R²) = R = ${Z} [Ω]`,src});
 
-    Q.push({tag:"後期(5) 問1 c) 図",type:"vec",cond,cir,text:"共振時のインピーダンスベクトル図として正しいものを選べ。",
+    Q.push({sec:"5",tag:"後期(5) 問1 c) 図",type:"vec",cond,cir,text:"共振時のインピーダンスベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にR=Z、先端から上にXL、下に同じ長さのXC",ok:true,vecs:[{dx:.6,dy:0,l:"R=Z",c:"#dc2626",b:1,lx:-28,ly:-8},{x1:.6,y1:0,dx:0,dy:1.05,l:"XL",c:"#2563eb",lx:5,ly:10},{x1:.6,y1:0,dx:0,dy:-1.05,l:"XC",c:"#16a34a",lx:5,ly:0}]},
         {l:"右にR、上に長いXL、下に短いXC、右上にZ",ok:false,vecs:[{dx:.8,dy:0,l:"R",ly:14},{dx:0,dy:1,l:"XL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.45,l:"XC",c:"#16a34a",lx:5,ly:6},{dx:.8,dy:.55,l:"Z",c:"#dc2626",b:1,lx:5,ly:4}]},
@@ -705,15 +721,15 @@ function buildQuestions(vary) {
       ]),
       exp:`共振時は XL = XC で上下に打ち消し合うため、右向きの R と合成インピーダンス Z が一致します（授業資料 p.11）。`,src});
 
-    Q.push({tag:"後期(5) 問1 d)",type:"num",cond,cir,text:"共振時の抵抗の電圧降下 VR を求めよ。",ans:`${VR}`,num:VR,unit:"V",
+    Q.push({sec:"5",tag:"後期(5) 問1 d)",type:"num",cond,cir,text:"共振時の抵抗の電圧降下 VR を求めよ。",ans:`${VR}`,num:VR,unit:"V",
       ch:shuf([`${VR} V`,`${VL} V`,`${VR/2} V`,`0 V`]),ansC:`${VR} V`,
       exp:`I = V / Z = ${p.V} / ${Z} = ${I} [A]\nVR = R I = ${p.R} × ${I} = ${VR} [V]`,src});
 
-    Q.push({tag:"後期(5) 問1 d)",type:"num",cond,cir,text:"共振時のコイルの電圧降下 VL（= コンデンサの電圧降下 VC）を求めよ。",ans:`${VL}`,num:VL,unit:"V",
+    Q.push({sec:"5",tag:"後期(5) 問1 d)",type:"num",cond,cir,text:"共振時のコイルの電圧降下 VL（= コンデンサの電圧降下 VC）を求めよ。",ans:`${VL}`,num:VL,unit:"V",
       ch:shuf([`${VL} V`,`${VR} V`,`${VL/2} V`,`${XL} V`]),ansC:`${VL} V`,
       exp:`I = V / Z = ${I} [A]\nVL = XL I = ${XL} × ${I} = ${VL} [V]\nVC = XC I = ${XL} × ${I} = ${VL} [V]`,src});
 
-    Q.push({tag:"後期(5) 問1 e) 図",type:"vec",cond,cir,text:"共振時の電圧ベクトル図として正しいものを選べ。",
+    Q.push({sec:"5",tag:"後期(5) 問1 e) 図",type:"vec",cond,cir,text:"共振時の電圧ベクトル図として正しいものを選べ。",
       ch:shuf([
         {l:"右にVR=V、先端から上にVL、下に同じ長さのVC",ok:true,vecs:[{dx:.6,dy:0,l:"VR=V",c:"#dc2626",b:1,lx:-30,ly:-8},{x1:.6,y1:0,dx:0,dy:1.05,l:"VL",c:"#2563eb",lx:5,ly:10},{x1:.6,y1:0,dx:0,dy:-1.05,l:"VC",c:"#16a34a",lx:5,ly:0}]},
         {l:"右にVR、上にVL、下に短いVC、右上にV",ok:false,vecs:[{dx:.8,dy:0,l:"VR",ly:14},{dx:0,dy:1,l:"VL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.45,l:"VC",c:"#16a34a",lx:5,ly:6},{dx:.8,dy:.55,l:"V",c:"#dc2626",b:1,lx:5,ly:4}]},
@@ -722,7 +738,7 @@ function buildQuestions(vary) {
       ]),
       exp:`共振時は VL = VC で上下に打ち消し合うため、右向きの VR と電源電圧 V が一致します（授業資料 p.12）。`,src});
 
-    Q.push({tag:"後期(5) 問1 f)",type:"num",cond,cir,text:"回路の Q の値を求めよ。",inHint:"（単位なし）",ans:`${Qv}`,num:Qv,unit:"",
+    Q.push({sec:"5",tag:"後期(5) 問1 f)",type:"num",cond,cir,text:"回路の Q の値を求めよ。",inHint:"（単位なし）",ans:`${Qv}`,num:Qv,unit:"",
       ch:shuf([`${Qv}`,`${Qv*2}`,`${Qv/2}`,`${p.R}`]),ansC:`${Qv}`,
       exp:`Q = ω₀L / R = 1 / (Rω₀C) = ${XL} / ${p.R} = ${Qv}`,src});
   }
@@ -732,7 +748,8 @@ function buildQuestions(vary) {
 // ========================
 // アプリ制御
 // ========================
-const cfg = {count:"10", random:true, vary:false, mode:"choice"};
+const scopeCounts = {all:49, "1":14, "2":10, "3":12, "4":5, "5":8};
+const cfg = {scope:"all", count:"10", random:true, vary:false, mode:"choice"};
 let list=[], idx=0, hist=[], lock=false, revTab="ng";
 const $ = id => document.getElementById(id);
 
@@ -742,6 +759,9 @@ document.querySelectorAll(".row").forEach(r => {
     r.querySelectorAll(".seg").forEach(x => x.classList.remove("on"));
     b.classList.add("on");
     cfg[k] = (k==="random"||k==="vary") ? b.dataset.v==="true" : b.dataset.v;
+    if (k==="scope") {
+      $("btn-all-cnt").textContent = `全問 (${scopeCounts[cfg.scope]}問)`;
+    }
   });
 });
 
@@ -751,8 +771,9 @@ function start(custom=null){
   if (custom) { list = custom; }
   else {
     let all = buildQuestions(cfg.vary);
+    if (cfg.scope !== "all") all = all.filter(q => q.sec === cfg.scope);
     if (cfg.random) all = shuf(all);
-    list = cfg.count==="all" ? all : all.slice(0, Number(cfg.count));
+    list = cfg.count==="all" ? all : all.slice(0, Math.min(Number(cfg.count), all.length));
   }
   idx=0; hist=[]; lock=false; show("sc-quiz"); renderQ();
 }
