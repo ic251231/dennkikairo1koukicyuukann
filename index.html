@@ -59,7 +59,7 @@
   .hlp-group{display:flex;flex-direction:column;gap:7px}
   .hlp-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .hlp-lbl{font-size:.78rem;font-weight:700;color:var(--mut);min-width:44px}
-  .hlp{padding:7px 13px;border:1px solid var(--bd);background:#f8fafc;border-radius:8px;cursor:pointer;font-weight:700;font-size:.92rem;color:var(--txt)}
+  .hlp{padding:7px 12px;border:1px solid var(--bd);background:#f8fafc;border-radius:8px;cursor:pointer;font-weight:700;font-size:.9rem;color:var(--txt)}
   .hlp:hover{background:#e2e8f0}
   .hlp-u{background:#eff6ff;border-color:#93c5fd;color:var(--pri-d)}
   .hlp-u:hover{background:#dbeafe}
@@ -114,7 +114,7 @@
   <!-- 設定画面 -->
   <div id="sc-setup" class="card">
     <h1>電気回路1 後期中間試験対策クイズ</h1>
-    <p class="sub">出題範囲：電気回路後期中間試験対策.pdf（後期(1)〜(5) 全49問）／ 分数・ルートそのまま解答・単位必須・赤点60点判定</p>
+    <p class="sub">出題範囲：電気回路後期中間試験対策.pdf（後期(1)〜(5) 全49問）／ 分数・ルート・tan⁻¹そのまま解答・単位必須・赤点60点判定</p>
 
     <div class="grp">
       <span class="lbl">1. 出題範囲（プリント別）</span>
@@ -150,7 +150,7 @@
       <span class="lbl">4. 数値モード</span>
       <div class="row" data-k="vary">
         <button class="seg on" data-v="false">数値を変えない（プリント通り）</button>
-        <button class="seg" data-v="true">数値を変える（完全ランダム・分数/ルートそのまま）</button>
+        <button class="seg" data-v="true">数値を変える（完全ランダム・四捨五入なし）</button>
       </div>
     </div>
 
@@ -187,7 +187,7 @@
 
     <div id="area-c" class="grid"></div>
     <div id="area-i" class="inp-wrap hide">
-      <input id="ans-inp" class="ans-inp" type="text" placeholder="数値＋単位を入力（例: √512Ω, 48/√512A, 60°）" autocomplete="off">
+      <input id="ans-inp" class="ans-inp" type="text" placeholder="数値＋単位を入力（例: √512Ω, tan⁻¹(-4/5)°, -38.65980825°）" autocomplete="off">
       <div class="hlp-group">
         <div class="hlp-row">
           <span class="hlp-lbl">記号：</span>
@@ -195,6 +195,8 @@
           <button type="button" class="hlp" data-i="/">/</button>
           <button type="button" class="hlp" data-i="-">-</button>
           <button type="button" class="hlp" data-i=".">.</button>
+          <button type="button" class="hlp" data-i="tan⁻¹(">tan⁻¹(</button>
+          <button type="button" class="hlp" data-i=")">)</button>
           <button type="button" class="hlp" data-i="×10^">×10^</button>
           <button type="button" class="hlp" data-i="bs">1文字消す</button>
           <button type="button" class="hlp" data-i="clr">クリア</button>
@@ -209,7 +211,7 @@
           <button type="button" class="hlp hlp-u" data-i="rad/s">rad/s</button>
         </div>
       </div>
-      <div class="hint"><span class="hint-warn">※ 単位をつけないと不正解になります</span>（Qの値のみ単位なし）。√512 のままでも 16√2 と簡単化しても、有理化前後もすべて同値判定します。Enterで回答。</div>
+      <div class="hint"><span class="hint-warn">※ 単位をつけないと不正解になります</span>（Qの値のみ単位なし）。√512・16√2・tan⁻¹(-4/5)°・電卓の小数（丸めなし）すべて同値判定します。Enterで回答。</div>
       <button id="btn-sub" class="btn-p">回答する</button>
     </div>
   </div>
@@ -241,7 +243,7 @@ const shuf = a => { const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Mat
 let svgUid = 0;
 
 // ========================
-// 厳密な分数・ルート表記ユーティリティ
+// 厳密な分数・ルート・tan⁻¹ 表記ユーティリティ
 // ========================
 function gcd(a, b) {
   a = Math.abs(Math.round(a)); b = Math.abs(Math.round(b));
@@ -261,17 +263,14 @@ function fracStr(num, den) {
   num /= g; den /= g;
   return den === 1 ? `${sign}${num}` : `${sign}${num}/${den}`;
 }
-// √n（完全平方数なら整数、それ以外はそのまま √n）
 function sqrtExact(n) {
   if (isSq(n)) return `${Math.round(Math.sqrt(n))}`;
   return `√${n}`;
 }
-// num / √rad（radが平方数なら約分分数、それ以外は num/√rad）
 function divBySqrt(num, rad) {
   if (isSq(rad)) return fracStr(num, Math.round(Math.sqrt(rad)));
   return `${num}/√${rad}`;
 }
-// (num * √rad) / den（radが平方数なら約分分数、それ以外は √rad を残して約分）
 function mulSqrtDiv(num, rad, den) {
   if (num === 0 || rad === 0) return "0";
   if (isSq(rad)) return fracStr(num * Math.round(Math.sqrt(rad)), den);
@@ -280,13 +279,13 @@ function mulSqrtDiv(num, rad, den) {
   const top = num === 1 ? `√${rad}` : `${num}√${rad}`;
   return den === 1 ? top : `${top}/${den}`;
 }
-function fmt(n) {
-  if (Math.abs(n) < 1e-9) return "0";
-  if (Math.abs(n) < 0.1) return String(Number(n.toPrecision(3)));
-  return String(Math.round(n * 100) / 100);
+// 四捨五入せず最大8桁の小数表示
+function fmtRaw(n) {
+  if (Math.abs(n) < 1e-12) return "0";
+  return String(Number(n.toPrecision(8)));
 }
 
-// 厳密表記用の4択生成（ダミーも分数・ルート形式）
+// 厳密表記用の4択生成
 function makeExactChoices(ansStr, unit, dummyStrs) {
   const u = unit ? " " + unit : "";
   const ansC = `${ansStr}${u}`;
@@ -304,22 +303,18 @@ function makeExactChoices(ansStr, unit, dummyStrs) {
   return { ch: shuf(Array.from(set).slice(0, 4)), ansC };
 }
 
-// 小数用の4択生成（πが絡む問題・特殊角以外のθ用）
-function makeApproxChoices(val, unit, extra = []) {
-  const u = unit ? " " + unit : "";
-  const ansStr = `${fmt(val)}${u}`;
-  const set = new Set([ansStr]);
-  extra.forEach(x => { if (isFinite(x)) set.add(`${fmt(x)}${u}`); });
-  for (const m of shuf([0.5, 1.5, 2, 0.75, 1.25, -1])) {
-    if (set.size >= 4) break;
-    const cand = val * m;
-    if (unit === "°" && Math.abs(cand) > 90) continue;
-    if (unit !== "°" && cand <= 0) continue;
-    set.add(`${fmt(cand)}${u}`);
-  }
-  let step = 1;
-  while (set.size < 4) { set.add(`${fmt(val + step)}${u}`); step++; }
-  return { ch: shuf(Array.from(set).slice(0, 4)), ansC: ansStr };
+// tan⁻¹ 形式の位相差4択生成（四捨五入なし）
+function makeAngleChoices(num, den, exactDeg = null) {
+  const f = fracStr(num, den);
+  const ansStr = exactDeg !== null ? `${exactDeg}` : `tan⁻¹(${f})`;
+  const invF = fracStr(den, num);
+  const negF = fracStr(-num, den);
+  const negInvF = fracStr(-den, num);
+  const dummies = exactDeg !== null
+    ? [`${-exactDeg}`, `${exactDeg > 0 ? 90 - exactDeg : -(90 + exactDeg)}`, `${exactDeg === 45 ? 30 : 45}`]
+    : [`tan⁻¹(${negF})`, `tan⁻¹(${invF})`, `tan⁻¹(${negInvF})`];
+  const res = makeExactChoices(ansStr, "°", dummies);
+  return { ans: ansStr, ...res };
 }
 
 // ========================
@@ -424,7 +419,7 @@ function vecSVG(vecs) {
 }
 
 // ========================
-// 数値＆単位の厳密判定（単位必須・√512と16√2どちらも正解）
+// 数値・式（√, 分数, tan⁻¹）・単位の厳密判定（単位必須）
 // ========================
 function normalizeUnit(u) {
   if (!u) return "";
@@ -454,9 +449,12 @@ function checkNumAndUnit(raw, expectedNum, expectedUnit, allowAbs=false, isAppro
   }
 
   let expr = numPart.replace(/×/g,"*").replace(/÷/g,"/");
-  expr = expr.replace(/10\^(-?\d+)/g,"Math.pow(10,$1)").replace(/(\d)(√|Math\.)/g,"$1*$2");
+  expr = expr.replace(/tan⁻¹\(/gi, "(180/Math.PI)*Math.atan(");
+  expr = expr.replace(/tan\^-1\(/gi, "(180/Math.PI)*Math.atan(");
+  expr = expr.replace(/atan\(/gi, "(180/Math.PI)*Math.atan(");
+  expr = expr.replace(/10\^(-?\d+)/g,"Math.pow(10,$1)").replace(/(\d)(√|Math\.|\()/g,"$1*$2");
   expr = expr.replace(/sqrt\(([^)]+)\)/gi,"Math.sqrt($1)").replace(/√\(([^)]+)\)/g,"Math.sqrt($1)").replace(/√(\d+(\.\d+)?)/g,"Math.sqrt($1)");
-  if (!/^[0-9+\-*/().eEMathsqrtpow,]+$/.test(expr)) return false;
+  if (!/^[0-9+\-*/().eEMathsqrtpowatanPI,]+$/.test(expr)) return false;
   let uVal;
   try { uVal = Function(`"use strict";return(${expr});`)(); } catch { return false; }
   if (typeof uVal !== "number" || !isFinite(uVal)) return false;
@@ -464,12 +462,12 @@ function checkNumAndUnit(raw, expectedNum, expectedUnit, allowAbs=false, isAppro
   const target = allowAbs ? Math.abs(expectedNum) : expectedNum;
   const val = allowAbs ? Math.abs(uVal) : uVal;
   if (target === 0) return Math.abs(val) < 0.01;
-  const tol = isApprox ? Math.max(Math.abs(target) * 0.03, 0.05) : Math.max(Math.abs(target) * 0.002, 1e-6);
+  const tol = isApprox ? Math.max(Math.abs(target) * 0.01, 0.02) : Math.max(Math.abs(target) * 0.002, 1e-6);
   return Math.abs(val - target) <= tol;
 }
 
 // ========================
-// 全49問生成（プリント通り / 完全ランダム・厳密分数ルート）
+// 全49問生成（プリント通り / 完全ランダム・四捨五入なし）
 // ========================
 function buildQuestions(vary) {
   const Q = [];
@@ -516,11 +514,11 @@ function buildQuestions(vary) {
     Q.push({sec:"1",tag:"後期(1) 問1 d)",type:"num",cond,cir,text:"誘導リアクタンス XL の電圧降下 VL を求めよ。（ルート・分数そのまま）",ans:vlS,num:VL,unit:"V",...vlCh,
       exp:`VL = I XL = (${iS}) × ${XLstr} = ${vlS} [V]`,src});
 
-    const thApprox = vary && XL !== R;
-    const thS = vary ? (XL === R ? "45" : fmt(th)) : "60";
-    const thCh = vary ? makeApproxChoices(th, "°", [90-th, -th]) : {ch:shuf(["60° (π/3)","30° (π/6)","45° (π/4)","90° (π/2)"]), ansC:"60° (π/3)"};
-    Q.push({sec:"1",tag:"後期(1) 問1 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",ans:thS,num:th,unit:"°",isApprox:thApprox,...thCh,
-      exp:`tanθ = VL / VR = ${vary?fracStr(XL,R):"√3"}\nθ = tan⁻¹(${vary?fracStr(XL,R):"√3"}) ${thApprox?"≒":"="} ${thS}°`,src});
+    const thObj = vary
+      ? makeAngleChoices(XL, R, XL === R ? 45 : null)
+      : {ans:"60", ch:shuf(["60° (π/3)","30° (π/6)","45° (π/4)","90° (π/2)"]), ansC:"60° (π/3)"};
+    Q.push({sec:"1",tag:"後期(1) 問1 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",inHint:vary?"（tan⁻¹(...)° または丸めない小数）":"",num:th,unit:"°",isApprox:vary && XL!==R,...thObj,
+      exp:`tanθ = VL / VR = ${vary?fracStr(XL,R):"√3"}\nθ = tan⁻¹(${vary?fracStr(XL,R):"√3"}) = ${thObj.ans}°${vary && XL!==R ? `（小数：${fmtRaw(th)}°）` : ""}`,src});
 
     Q.push({sec:"1",tag:"後期(1) 問1 e) 図",type:"vec",cond,cir,text:"VR、VL、V、I のベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -573,11 +571,11 @@ function buildQuestions(vary) {
     Q.push({sec:"1",tag:"後期(1) 問2 d)",type:"num",cond,cir,text:"容量リアクタンス XC の電圧降下 VC を求めよ。（ルート・分数そのまま）",ans:vcS,num:VC,unit:"V",...vcCh,
       exp:`VC = I XC = (${iS}) × ${XC} = ${vcS} [V]`,src});
 
-    const thApprox = vary && XC !== R;
-    const thS = vary ? (XC === R ? "-45" : fmt(th)) : "-45";
-    const thCh = vary ? makeApproxChoices(th, "°", [-th, -(90+th)]) : {ch:shuf(["-45° (-π/4 遅れ)","45° (+π/4 進み)","-30° (-π/6 遅れ)","-60° (-π/3 遅れ)"]), ansC:"-45° (-π/4 遅れ)"};
-    Q.push({sec:"1",tag:"後期(1) 問2 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",inHint:"（遅れ位相：マイナス推奨）",ans:thS,num:th,allowAbs:true,unit:"°",isApprox:thApprox,...thCh,
-      exp:`tanθ = -VC / VR = -${fracStr(XC,R)}\nθ = tan⁻¹(-${fracStr(XC,R)}) ${thApprox?"≒":"="} ${thS}°（電圧が電流より遅れ）`,src});
+    const thObj = vary
+      ? makeAngleChoices(-XC, R, XC === R ? -45 : null)
+      : {ans:"-45", ch:shuf(["-45° (-π/4 遅れ)","45° (+π/4 進み)","-30° (-π/6 遅れ)","-60° (-π/3 遅れ)"]), ansC:"-45° (-π/4 遅れ)"};
+    Q.push({sec:"1",tag:"後期(1) 問2 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",inHint:vary?"（tan⁻¹(...)° または丸めない小数）":"（遅れ位相：マイナス推奨）",num:th,allowAbs:true,unit:"°",isApprox:vary && XC!==R,...thObj,
+      exp:`tanθ = -VC / VR = ${fracStr(-XC,R)}\nθ = tan⁻¹(${fracStr(-XC,R)}) = ${thObj.ans}°${vary && XC!==R ? `（小数：${fmtRaw(th)}°）` : "（電圧が電流より遅れ）"}`,src});
 
     Q.push({sec:"1",tag:"後期(1) 問2 e) 図",type:"vec",cond,cir,text:"VR、VC、V、I のベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -589,7 +587,7 @@ function buildQuestions(vary) {
       exp:`電流 I を基準（右向き）とし、VR は同相（右向き）、VC は90°遅れ（下向き）、合成電圧 V = VR + VC は右下向きになります（授業資料 p.17）。`,src});
   }
 
-  // === 後期(2) 問題1：RLC直列回路（L,C,f：πを含むため小数） ===
+  // === 後期(2) 問題1：RLC直列回路（L,C,f） ===
   {
     const R = vary ? randInt(10, 150) : 100;
     const L = vary ? randInt(10, 200) : 100;
@@ -600,13 +598,16 @@ function buildQuestions(vary) {
     const XC = 1 / (2 * Math.PI * f * C * 1e-6);
     const Z = Math.hypot(R, XL - XC);
     const I = V / Z;
+    const iStr = vary ? fmtRaw(I) : "1.0";
     const cond = `【RLC直列回路】R = ${R} [Ω]、L = ${L} [mH]、C = ${C} [μF]、f = ${f} [Hz]、V = ${V} [V]`;
     const cir = circuitSVG("rlc_s", {V:`${V}V`, XC:`C=${C}μF`, XL:`L=${L}mH`, R:`R=${R}Ω`});
     const src = "後期(2)プリント 問題1（授業資料 演習問題 後期(2) 解答例 p.11 解説あり）";
 
-    const iCh = vary ? makeApproxChoices(I, "A", [V/R, V/(R+XL)]) : {ch:shuf(["1.0 A","2.0 A","0.5 A","0.76 A"]), ansC:"1.0 A"};
-    Q.push({sec:"2",tag:"後期(2) 問1",type:"num",cond,cir,text:"回路に流れる電流 I を求めよ。（πを含むため小数で可）",ans:vary?fmt(I):"1.0",num:I,unit:"A",isApprox:true,...iCh,
-      exp:`XL = 2πfL = 2π×${f}×${L}×10⁻³ ≒ ${fmt(XL)} [Ω]\nXC = 1/(2πfC) = 1/(2π×${f}×${C}×10⁻⁶) ≒ ${fmt(XC)} [Ω]\nZ = √(R² + (XL - XC)²) ≒ ${fmt(Z)} [Ω]\nI = V / Z = ${V} / ${fmt(Z)} ≒ ${vary?fmt(I):"1.0"} [A]`,src});
+    const iCh = vary
+      ? makeExactChoices(iStr, "A", [fmtRaw(V/R), fmtRaw(V/(R+XL)), fmtRaw(I*2)])
+      : {ch:shuf(["1.0 A","2.0 A","0.5 A","0.76 A"]), ansC:"1.0 A"};
+    Q.push({sec:"2",tag:"後期(2) 問1",type:"num",cond,cir,text:"回路に流れる電流 I を求めよ。",ans:iStr,num:I,unit:"A",isApprox:true,...iCh,
+      exp:`XL = 2πfL = 2π×${f}×${L}×10⁻³ = ${fmtRaw(XL)} [Ω]\nXC = 1/(2πfC) = 1/(2π×${f}×${C}×10⁻⁶) = ${fmtRaw(XC)} [Ω]\nZ = √(R² + (XL - XC)²) = ${fmtRaw(Z)} [Ω]\nI = V / Z = ${V} / ${fmtRaw(Z)} = ${iStr} [A]`,src});
   }
 
   // === 後期(2) 問題2：RLC直列回路 ===
@@ -664,11 +665,11 @@ function buildQuestions(vary) {
     Q.push({sec:"2",tag:"後期(2) 問2 f)",type:"num",cond,cir,text:"VR、VL、VC から電源電圧 V を求めよ。",ans:`${V}`,num:V,unit:"V",...vCh,
       exp:`V = √(VR² + (VL - VC)²) = ${V} [V]`,src});
 
-    const thApprox = vary && Math.abs(dX) !== R;
-    const thS = vary ? (Math.abs(dX)===R ? (dX>0?"45":"-45") : fmt(th)) : "30";
-    const thCh = vary ? makeApproxChoices(th, "°", [-th, 90-Math.abs(th)]) : {ch:shuf(["30°","60°","45°","90°"]), ansC:"30°"};
-    Q.push({sec:"2",tag:"後期(2) 問2 g)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",ans:thS,num:th,allowAbs:true,unit:"°",isApprox:thApprox,...thCh,
-      exp:`θ = tan⁻¹((VL - VC) / VR) = tan⁻¹(${vary?fracStr(dX,R):"1/√3"}) ${thApprox?"≒":"="} ${thS}°`,src});
+    const thObj = vary
+      ? makeAngleChoices(dX, R, Math.abs(dX)===R ? (dX>0?45:-45) : null)
+      : {ans:"30", ch:shuf(["30°","60°","45°","90°"]), ansC:"30°"};
+    Q.push({sec:"2",tag:"後期(2) 問2 g)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",inHint:vary?"（tan⁻¹(...)° または丸めない小数）":"",num:th,allowAbs:true,unit:"°",isApprox:vary && Math.abs(dX)!==R,...thObj,
+      exp:`θ = tan⁻¹((VL - VC) / VR) = tan⁻¹(${vary?fracStr(dX,R):"1/√3"}) = ${thObj.ans}°${vary && Math.abs(dX)!==R ? `（小数：${fmtRaw(th)}°）` : ""}`,src});
 
     Q.push({sec:"2",tag:"後期(2) 問2 g) 図",type:"vec",cond,cir,text:"VR、VL、VC、V、I のベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -808,7 +809,7 @@ function buildQuestions(vary) {
     const Y = vary ? Math.sqrt(S)/den : 2;
     const I = Y * V;
     const th = vary ? Math.atan2(B, A) * 180 / Math.PI : 60;
-    const isUp = vary ? (XL > XC) : true; // YC > YL ⇔ XL > XC
+    const isUp = vary ? (XL > XC) : true;
     const yS = vary ? mulSqrtDiv(1, S, den) : "2";
     const iS = vary ? mulSqrtDiv(V, S, den) : "4√3";
     const cond = `【RLC並列回路】R = ${R} [Ω]、XL = ${XLstr} [Ω]、XC = ${XCstr} [Ω]、V = ${Vstr} [V]`;
@@ -841,11 +842,11 @@ function buildQuestions(vary) {
       ]),
       exp:`IR（右）、IC（上）、IL（下）。本問は ${isUp ? "IC > IL なので全電流 I は右上向き" : "IL > IC なので全電流 I は右下向き"}になります（後期第6回授業資料）。`,src});
 
-    const thApprox = vary && Math.abs(B) !== A;
-    const thS = vary ? (Math.abs(B)===A ? (B>0?"45":"-45") : fmt(th)) : "60";
-    const thCh = vary ? makeApproxChoices(th, "°", [-th, 90-Math.abs(th)]) : {ch:shuf(["60°","30°","45°","90°"]), ansC:"60°"};
-    Q.push({sec:"4",tag:"後期(4) 問1 (3)",type:"num",cond,cir,text:"V と I の位相差 θ を求めよ。",ans:thS,num:th,allowAbs:true,unit:"°",isApprox:thApprox,...thCh,
-      exp:`θ = tan⁻¹((IC - IL) / IR) = tan⁻¹(${vary?fracStr(B,A):"√3"}) ${thApprox?"≒":"="} ${thS}°`,src});
+    const thObj = vary
+      ? makeAngleChoices(B, A, Math.abs(B)===A ? (B>0?45:-45) : null)
+      : {ans:"60", ch:shuf(["60°","30°","45°","90°"]), ansC:"60°"};
+    Q.push({sec:"4",tag:"後期(4) 問1 (3)",type:"num",cond,cir,text:"V と I の位相差 θ を求めよ。",inHint:vary?"（tan⁻¹(...)° または丸めない小数）":"",num:th,allowAbs:true,unit:"°",isApprox:vary && Math.abs(B)!==A,...thObj,
+      exp:`θ = tan⁻¹((IC - IL) / IR) = tan⁻¹(${vary?fracStr(B,A):"√3"}) = ${thObj.ans}°${vary && Math.abs(B)!==A ? `（小数：${fmtRaw(th)}°）` : ""}`,src});
   }
 
   // === 後期(5) 問題1：RLC直列共振回路 ===
@@ -854,11 +855,9 @@ function buildQuestions(vary) {
     const L = vary ? randInt(1, 50) : 10;
     const C = vary ? randInt(1, 50) : 4;
     const V = vary ? randInt(5, 80) : 20;
-    // ω0 = 100000 / √(10*L*C)
     const lcRad = 10 * L * C;
     const w0 = 100000 / Math.sqrt(lcRad);
     const w0S = vary ? divBySqrt(100000, lcRad) : "5000";
-    // XL = √(1000*L/C) = √(num*den)/den
     const gLC = gcd(1000 * L, C);
     const xNum = (1000 * L) / gLC, xDen = C / gLC;
     const xRad = xNum * xDen;
