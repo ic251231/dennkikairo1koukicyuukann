@@ -64,6 +64,7 @@
   .hlp-u{background:#eff6ff;border-color:#93c5fd;color:var(--pri-d)}
   .hlp-u:hover{background:#dbeafe}
   .hint{font-size:.8rem;color:var(--mut)}
+  .hint-warn{color:#b91c1c;font-weight:700}
 
   .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:2rem;font-weight:800;pointer-events:none;opacity:0;transition:opacity .12s;z-index:10;text-align:center;padding:16px}
   .ov.show{opacity:1}
@@ -113,7 +114,7 @@
   <!-- 設定画面 -->
   <div id="sc-setup" class="card">
     <h1>電気回路1 後期中間試験対策クイズ</h1>
-    <p class="sub">出題範囲：電気回路後期中間試験対策.pdf（後期(1)〜(5) 全49問）／ 回路図つき・赤点60点判定・0.6秒自動遷移</p>
+    <p class="sub">出題範囲：電気回路後期中間試験対策.pdf（後期(1)〜(5) 全49問）／ 回路図つき・単位必須・赤点60点判定</p>
 
     <div class="grp">
       <span class="lbl">1. 出題範囲（プリント別）</span>
@@ -149,7 +150,7 @@
       <span class="lbl">4. 数値モード</span>
       <div class="row" data-k="vary">
         <button class="seg on" data-v="false">数値を変えない（プリント通り）</button>
-        <button class="seg" data-v="true">数値を変える（類題生成）</button>
+        <button class="seg" data-v="true">数値を変える（完全ランダム・電卓推奨）</button>
       </div>
     </div>
 
@@ -157,7 +158,7 @@
       <span class="lbl">5. 回答方式</span>
       <div class="row" data-k="mode">
         <button class="seg on" data-v="choice">4択（選択肢式）</button>
-        <button class="seg" data-v="input">数字を入力式（ベクトル図は4択）</button>
+        <button class="seg" data-v="input">数字を入力式（単位必須・ベクトル図は4択）</button>
       </div>
     </div>
     <button id="btn-start" class="btn-p">クイズをスタート</button>
@@ -186,7 +187,7 @@
 
     <div id="area-c" class="grid"></div>
     <div id="area-i" class="inp-wrap hide">
-      <input id="ans-inp" class="ans-inp" type="text" placeholder="数値と単位を入力（例: 12Ω, 24√3V, 60°）" autocomplete="off">
+      <input id="ans-inp" class="ans-inp" type="text" placeholder="数値＋単位を入力（例: 12Ω, 24√3V, 60°）" autocomplete="off">
       <div class="hlp-group">
         <div class="hlp-row">
           <span class="hlp-lbl">記号：</span>
@@ -208,7 +209,7 @@
           <button type="button" class="hlp hlp-u" data-i="rad/s">rad/s</button>
         </div>
       </div>
-      <div class="hint">※ 単位を入力すると単位の正誤もチェックされます（Qの値は単位なし）。分数・有理化前後・指数表記も判定します。Enterで回答。</div>
+      <div class="hint"><span class="hint-warn">※ 単位をつけないと不正解になります</span>（Qの値のみ単位なし）。分数・小数・有理化前後・指数表記いずれも判定します。Enterで回答。</div>
       <button id="btn-sub" class="btn-p">回答する</button>
     </div>
   </div>
@@ -235,8 +236,37 @@
 
 <script>
 const pick = a => a[Math.floor(Math.random()*a.length)];
+const randInt = (min, max) => Math.floor(Math.random()*(max - min + 1)) + min;
 const shuf = a => { const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];} return b; };
 let svgUid = 0;
+
+function fmt(n) {
+  if (Math.abs(n) < 1e-9) return "0";
+  if (Math.abs(n) < 0.1) return String(Number(n.toPrecision(3)));
+  return String(Math.round(n * 100) / 100);
+}
+
+// ランダム数値用の4択生成（重複なし）
+function makeChoices(val, unit, extra = []) {
+  const u = unit ? " " + unit : "";
+  const ansStr = `${fmt(val)}${u}`;
+  const set = new Set([ansStr]);
+  extra.forEach(x => { if (isFinite(x)) set.add(`${fmt(x)}${u}`); });
+  const mults = [0.5, 1.5, 2, 0.75, 1.25, 0.25, 3, -1];
+  for (const m of shuf(mults)) {
+    if (set.size >= 4) break;
+    const cand = val * m;
+    if (unit === "°" && Math.abs(cand) > 90) continue;
+    if (unit !== "°" && cand <= 0) continue;
+    set.add(`${fmt(cand)}${u}`);
+  }
+  let step = 1;
+  while (set.size < 4) {
+    set.add(`${fmt(val + step)}${u}`);
+    step++;
+  }
+  return { ch: shuf(Array.from(set).slice(0, 4)), ansC: ansStr };
+}
 
 // ========================
 // 回路図SVG描画（プリント準拠）
@@ -244,19 +274,19 @@ let svgUid = 0;
 function elSource(x, y, lbl) {
   return `<circle cx="${x}" cy="${y}" r="12" fill="#fff" stroke="#0f172a" stroke-width="1.6"/>
     <path d="M${x-6} ${y} Q${x-3} ${y-5} ${x} ${y} T${x+6} ${y}" fill="none" stroke="#0f172a" stroke-width="1.4"/>
-    <text x="${x-28}" y="${y+4}" font-size="11" font-weight="700" fill="#0f172a">${lbl}</text>`;
+    <text x="${x-28}" y="${y+4}" font-size="10.5" font-weight="700" fill="#0f172a">${lbl}</text>`;
 }
 function elR(x, y1, lbl, side="l") {
   const p = `M${x} ${y1} L${x+5} ${y1+3.5} L${x-5} ${y1+8.5} L${x+5} ${y1+13.5} L${x-5} ${y1+18.5} L${x+5} ${y1+23.5} L${x} ${y1+28}`;
   const tx = side==="l" ? x-10 : x+10, anc = side==="l" ? "end" : "start";
   return `<path d="${p}" fill="none" stroke="#0f172a" stroke-width="1.6"/>
-    <text x="${tx}" y="${y1+18}" text-anchor="${anc}" font-size="10.5" font-weight="700" fill="#0f172a">${lbl}</text>`;
+    <text x="${tx}" y="${y1+18}" text-anchor="${anc}" font-size="10" font-weight="700" fill="#0f172a">${lbl}</text>`;
 }
 function elL(x, y1, lbl, side="l") {
   const p = `M${x} ${y1} C${x-8} ${y1} ${x-8} ${y1+7} ${x} ${y1+7} C${x-8} ${y1+7} ${x-8} ${y1+14} ${x} ${y1+14} C${x-8} ${y1+14} ${x-8} ${y1+21} ${x} ${y1+21} C${x-8} ${y1+21} ${x-8} ${y1+28} ${x} ${y1+28}`;
   const tx = side==="l" ? x-10 : x+10, anc = side==="l" ? "end" : "start";
   return `<path d="${p}" fill="none" stroke="#0f172a" stroke-width="1.6"/>
-    <text x="${tx}" y="${y1+18}" text-anchor="${anc}" font-size="10.5" font-weight="700" fill="#0f172a">${lbl}</text>`;
+    <text x="${tx}" y="${y1+18}" text-anchor="${anc}" font-size="10" font-weight="700" fill="#0f172a">${lbl}</text>`;
 }
 function elC(x, y1, lbl, side="l") {
   const tx = side==="l" ? x-11 : x+11, anc = side==="l" ? "end" : "start";
@@ -264,7 +294,7 @@ function elC(x, y1, lbl, side="l") {
     <line x1="${x-9}" y1="${y1+11}" x2="${x+9}" y2="${y1+11}" stroke="#0f172a" stroke-width="2"/>
     <line x1="${x-9}" y1="${y1+17}" x2="${x+9}" y2="${y1+17}" stroke="#0f172a" stroke-width="2"/>
     <line x1="${x}" y1="${y1+17}" x2="${x}" y2="${y1+28}" stroke="#0f172a" stroke-width="1.6"/>
-    <text x="${tx}" y="${y1+18}" text-anchor="${anc}" font-size="10.5" font-weight="700" fill="#0f172a">${lbl}</text>`;
+    <text x="${tx}" y="${y1+18}" text-anchor="${anc}" font-size="10" font-weight="700" fill="#0f172a">${lbl}</text>`;
 }
 function arrH(x, y, lbl) {
   return `<polygon points="${x-4},${y-4} ${x+5},${y} ${x-4},${y+4}" fill="#0f172a"/>
@@ -340,7 +370,7 @@ function vecSVG(vecs) {
 }
 
 // ========================
-// 数値＆単位の判定
+// 数値＆単位の厳密判定（単位必須！）
 // ========================
 function normalizeUnit(u) {
   if (!u) return "";
@@ -363,9 +393,13 @@ function checkNumAndUnit(raw, expectedNum, expectedUnit, allowAbs=false) {
     userUnit = normalizeUnit(m[1]);
     numPart = s.slice(0, -m[1].length);
   }
-  if (userUnit !== "") {
-    if (expectedUnit === "" || userUnit !== expectedUnit) return false;
+  // 単位必須チェック（Qなど無次元は空文字を要求）
+  if (expectedUnit !== "") {
+    if (userUnit === "" || userUnit !== expectedUnit) return false;
+  } else {
+    if (userUnit !== "") return false;
   }
+
   let expr = numPart.replace(/×/g,"*").replace(/÷/g,"/");
   expr = expr.replace(/10\^(-?\d+)/g,"Math.pow(10,$1)").replace(/(\d)(√|Math\.)/g,"$1*$2");
   expr = expr.replace(/sqrt\(([^)]+)\)/gi,"Math.sqrt($1)").replace(/√\(([^)]+)\)/g,"Math.sqrt($1)").replace(/√(\d+(\.\d+)?)/g,"Math.sqrt($1)");
@@ -376,27 +410,31 @@ function checkNumAndUnit(raw, expectedNum, expectedUnit, allowAbs=false) {
 
   const target = allowAbs ? Math.abs(expectedNum) : expectedNum;
   const val = allowAbs ? Math.abs(uVal) : uVal;
-  if (target === 0) return Math.abs(val) < 0.01;
-  return Math.abs(val - target) / Math.abs(target) <= 0.02;
+  if (target === 0) return Math.abs(val) < 0.05;
+  return Math.abs(val - target) <= Math.max(Math.abs(target) * 0.03, 0.05);
 }
 
 // ========================
-// 全49問生成（プリント番号 sec 付き）
+// 全49問生成（プリント通り / 完全ランダム）
 // ========================
 function buildQuestions(vary) {
   const Q = [];
 
   // === 後期(1) 問題1：RL直列回路 ===
   {
-    const k = vary ? pick([1,2,3,4]) : 2, m = vary ? pick([1,2,3]) : 2;
-    const R=3*k, XLc=3*k, Z=6*k, I=2*m, V=Z*I, VR=R*I, VLc=XLc*I;
-    const cond = `【RL直列回路】R = ${R} [Ω]、XL = ${XLc}√3 [Ω]、V = ${V} [V]`;
-    const cir = circuitSVG("rl_s", {V:`${V}V`, R:`R=${R}Ω`, XL:`XL=${XLc}√3Ω`});
-    const src = "後期(1)プリント 問題1（授業資料 演習問題 後期(1) 解答例 p.12〜14 解説あり ※資料は数値違い）";
+    const R = vary ? randInt(2, 20) : 6;
+    const XL = vary ? randInt(2, 20) : 6 * Math.sqrt(3);
+    const XLstr = vary ? `${XL}` : `6√3`;
+    const V = vary ? randInt(10, 100) : 48;
+    const Z = Math.hypot(R, XL), I = V / Z, VR = R * I, VL = XL * I;
+    const th = Math.atan2(VL, VR) * 180 / Math.PI;
+    const cond = `【RL直列回路】R = ${R} [Ω]、XL = ${XLstr} [Ω]、V = ${V} [V]`;
+    const cir = circuitSVG("rl_s", {V:`${V}V`, R:`R=${R}Ω`, XL:`XL=${XLstr}Ω`});
+    const src = "後期(1)プリント 問題1（授業資料 演習問題 後期(1) 解答例 p.12〜14 解説あり）";
 
-    Q.push({sec:"1",tag:"後期(1) 問1 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。",ans:`${Z}`,num:Z,unit:"Ω",
-      ch:shuf([`${Z} Ω`,`${R}√3 Ω`,`${Z*2} Ω`,`${R+XLc} Ω`]),ansC:`${Z} Ω`,
-      exp:`Z = √(R² + XL²)\n  = √(${R}² + (${XLc}√3)²) = √(${R*R} + ${XLc*XLc*3}) = √${Z*Z} = ${Z} [Ω]`,src});
+    const zCh = vary ? makeChoices(Z, "Ω", [R+XL, Math.abs(R-XL)]) : {ch:shuf(["12 Ω","6√3 Ω","24 Ω","18 Ω"]), ansC:"12 Ω"};
+    Q.push({sec:"1",tag:"後期(1) 問1 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。",ans:vary?fmt(Z):"12",num:Z,unit:"Ω",...zCh,
+      exp:`Z = √(R² + XL²)\n  = √(${R}² + (${XLstr})²) = ${vary?fmt(Z):"12"} [Ω]`,src});
 
     Q.push({sec:"1",tag:"後期(1) 問1 a) 図",type:"vec",cond,cir,text:"R、XL、Z のベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -405,23 +443,23 @@ function buildQuestions(vary) {
         {l:"上にR、右にXL、右上にZ",ok:false,vecs:[{dx:0,dy:.9,l:"R",lx:5,ly:4},{dx:.95,dy:0,l:"XL",c:"#2563eb",ly:14},{dx:.95,dy:.9,l:"Z",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にR、上にZ、右上にXL",ok:false,vecs:[{dx:.9,dy:0,l:"R",ly:14},{dx:0,dy:.95,l:"Z",c:"#dc2626",b:1,lx:5,ly:4},{dx:.9,dy:.95,l:"XL",c:"#2563eb",lx:5,ly:4}]}
       ]),
-      exp:`R を右向き、誘導リアクタンス XL を上向きに描き、その合成ベクトル Z を右上向きに描きます（授業資料 p.12）。`,src});
+      exp:`R を右向き、誘導リアクタンス XL を上向きに描き、合成ベクトル Z を右上向きに描きます（授業資料 p.12）。`,src});
 
-    Q.push({sec:"1",tag:"後期(1) 問1 b)",type:"num",cond,cir,text:"電流 I を求めよ。",ans:`${I}`,num:I,unit:"A",
-      ch:shuf([`${I} A`,`${I*2} A`,`${I/2} A`,`${I}√3 A`]),ansC:`${I} A`,
-      exp:`I = V / Z = ${V} / ${Z} = ${I} [A]`,src});
+    const iCh = vary ? makeChoices(I, "A", [V/R, V/XL]) : {ch:shuf(["4 A","8 A","2 A","4√3 A"]), ansC:"4 A"};
+    Q.push({sec:"1",tag:"後期(1) 問1 b)",type:"num",cond,cir,text:"電流 I を求めよ。",ans:vary?fmt(I):"4",num:I,unit:"A",...iCh,
+      exp:`I = V / Z = ${V} / ${vary?fmt(Z):"12"} = ${vary?fmt(I):"4"} [A]`,src});
 
-    Q.push({sec:"1",tag:"後期(1) 問1 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。",ans:`${VR}`,num:VR,unit:"V",
-      ch:shuf([`${VR} V`,`${VLc}√3 V`,`${V} V`,`${VR/2} V`]),ansC:`${VR} V`,
-      exp:`VR = I R = ${I} × ${R} = ${VR} [V]`,src});
+    const vrCh = vary ? makeChoices(VR, "V", [VL, V]) : {ch:shuf(["24 V","24√3 V","48 V","12 V"]), ansC:"24 V"};
+    Q.push({sec:"1",tag:"後期(1) 問1 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。",ans:vary?fmt(VR):"24",num:VR,unit:"V",...vrCh,
+      exp:`VR = I R = ${vary?fmt(I):"4"} × ${R} = ${vary?fmt(VR):"24"} [V]`,src});
 
-    Q.push({sec:"1",tag:"後期(1) 問1 d)",type:"num",cond,cir,text:"誘導リアクタンス XL の電圧降下 VL を求めよ。（無理数はそのまま）",ans:`${VLc}√3`,num:VLc*Math.sqrt(3),unit:"V",
-      ch:shuf([`${VLc}√3 V`,`${VR} V`,`${VLc} V`,`${VLc}√2 V`]),ansC:`${VLc}√3 V`,
-      exp:`VL = I XL = ${I} × ${XLc}√3 = ${VLc}√3 [V]`,src});
+    const vlCh = vary ? makeChoices(VL, "V", [VR, V]) : {ch:shuf(["24√3 V","24 V","48 V","24√2 V"]), ansC:"24√3 V"};
+    Q.push({sec:"1",tag:"後期(1) 問1 d)",type:"num",cond,cir,text:"誘導リアクタンス XL の電圧降下 VL を求めよ。",ans:vary?fmt(VL):"24√3",num:VL,unit:"V",...vlCh,
+      exp:`VL = I XL = ${vary?fmt(I):"4"} × ${XLstr} = ${vary?fmt(VL):"24√3"} [V]`,src});
 
-    Q.push({sec:"1",tag:"後期(1) 問1 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",ans:`60`,num:60,unit:"°",
-      ch:shuf([`60° (π/3)`,`30° (π/6)`,`45° (π/4)`,`90° (π/2)`]),ansC:`60° (π/3)`,
-      exp:`tanθ = VL / VR = (${VLc}√3) / ${VR} = √3\nθ = tan⁻¹(√3) = π/3 = 60°`,src});
+    const thCh = vary ? makeChoices(th, "°", [90-th, -th]) : {ch:shuf(["60° (π/3)","30° (π/6)","45° (π/4)","90° (π/2)"]), ansC:"60° (π/3)"};
+    Q.push({sec:"1",tag:"後期(1) 問1 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",ans:vary?fmt(th):"60",num:th,unit:"°",...thCh,
+      exp:`tanθ = VL / VR = ${vary?fmt(VL):"24√3"} / ${vary?fmt(VR):"24"}\nθ = tan⁻¹(${vary?fmt(VL/VR):"√3"}) = ${vary?fmt(th):"60"}°`,src});
 
     Q.push({sec:"1",tag:"後期(1) 問1 e) 図",type:"vec",cond,cir,text:"VR、VL、V、I のベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -435,15 +473,18 @@ function buildQuestions(vary) {
 
   // === 後期(1) 問題2：RC直列回路 ===
   {
-    const a = vary ? pick([2,3,4,5]) : 2, m = vary ? pick([1,2,3]) : 2;
-    const R=a, XC=a, V=2*a*m, Ic=m, VRc=a*m;
+    const R = vary ? randInt(2, 20) : 2;
+    const XC = vary ? randInt(2, 20) : 2;
+    const V = vary ? randInt(10, 100) : 8;
+    const Z = Math.hypot(R, XC), I = V / Z, VR = R * I, VC = XC * I;
+    const th = -Math.atan2(VC, VR) * 180 / Math.PI;
     const cond = `【RC直列回路】XC = ${XC} [Ω]、R = ${R} [Ω]、V = ${V} [V]`;
     const cir = circuitSVG("rc_s", {V:`${V}V`, R:`R=${R}Ω`, XC:`XC=${XC}Ω`});
     const src = "後期(1)プリント 問題2（授業資料 演習問題 後期(1) 解答例 p.15〜17 解説あり）";
 
-    Q.push({sec:"1",tag:"後期(1) 問2 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。（無理数はそのまま）",ans:`${a}√2`,num:a*Math.sqrt(2),unit:"Ω",
-      ch:shuf([`${a}√2 Ω`,`${a*2} Ω`,`${a}√3 Ω`,`${a} Ω`]),ansC:`${a}√2 Ω`,
-      exp:`Z = √(R² + XC²)\n  = √(${R}² + ${XC}²) = √${2*a*a} = ${a}√2 [Ω]`,src});
+    const zCh = vary ? makeChoices(Z, "Ω", [R+XC, Math.abs(R-XC)]) : {ch:shuf(["2√2 Ω","4 Ω","2√3 Ω","2 Ω"]), ansC:"2√2 Ω"};
+    Q.push({sec:"1",tag:"後期(1) 問2 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。",ans:vary?fmt(Z):"2√2",num:Z,unit:"Ω",...zCh,
+      exp:`Z = √(R² + XC²)\n  = √(${R}² + ${XC}²) = ${vary?fmt(Z):"2√2"} [Ω]`,src});
 
     Q.push({sec:"1",tag:"後期(1) 問2 a) 図",type:"vec",cond,cir,text:"R、XC、Z のベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -454,21 +495,21 @@ function buildQuestions(vary) {
       ]),
       exp:`R を右向き、容量リアクタンス XC を下向きに描き、合成インピーダンス Z を右下向きに描きます（授業資料 p.15）。`,src});
 
-    Q.push({sec:"1",tag:"後期(1) 問2 b)",type:"num",cond,cir,text:"電流 I を求めよ。（無理数はそのまま）",ans:`${Ic}√2`,num:Ic*Math.sqrt(2),unit:"A",
-      ch:shuf([`${Ic}√2 A`,`${Ic*2} A`,`${Ic} A`,`${Ic}√3 A`]),ansC:`${Ic}√2 A`,
-      exp:`I = V / Z = ${V} / (${a}√2) = ${Ic}√2 [A]`,src});
+    const iCh = vary ? makeChoices(I, "A", [V/R, V/XC]) : {ch:shuf(["2√2 A","4 A","2 A","2√3 A"]), ansC:"2√2 A"};
+    Q.push({sec:"1",tag:"後期(1) 問2 b)",type:"num",cond,cir,text:"電流 I を求めよ。",ans:vary?fmt(I):"2√2",num:I,unit:"A",...iCh,
+      exp:`I = V / Z = ${V} / ${vary?fmt(Z):"2√2"} = ${vary?fmt(I):"2√2"} [A]`,src});
 
-    Q.push({sec:"1",tag:"後期(1) 問2 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。（無理数はそのまま）",ans:`${VRc}√2`,num:VRc*Math.sqrt(2),unit:"V",
-      ch:shuf([`${VRc}√2 V`,`${V} V`,`${VRc} V`,`${VRc*2} V`]),ansC:`${VRc}√2 V`,
-      exp:`VR = I R = ${Ic}√2 × ${R} = ${VRc}√2 [V]`,src});
+    const vrCh = vary ? makeChoices(VR, "V", [VC, V]) : {ch:shuf(["4√2 V","8 V","4 V","8√2 V"]), ansC:"4√2 V"};
+    Q.push({sec:"1",tag:"後期(1) 問2 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。",ans:vary?fmt(VR):"4√2",num:VR,unit:"V",...vrCh,
+      exp:`VR = I R = ${vary?fmt(I):"2√2"} × ${R} = ${vary?fmt(VR):"4√2"} [V]`,src});
 
-    Q.push({sec:"1",tag:"後期(1) 問2 d)",type:"num",cond,cir,text:"容量リアクタンス XC の電圧降下 VC を求めよ。（無理数はそのまま）",ans:`${VRc}√2`,num:VRc*Math.sqrt(2),unit:"V",
-      ch:shuf([`${VRc}√2 V`,`${V} V`,`${VRc} V`,`${VRc}√3 V`]),ansC:`${VRc}√2 V`,
-      exp:`VC = I XC = ${Ic}√2 × ${XC} = ${VRc}√2 [V]`,src});
+    const vcCh = vary ? makeChoices(VC, "V", [VR, V]) : {ch:shuf(["4√2 V","8 V","4 V","4√3 V"]), ansC:"4√2 V"};
+    Q.push({sec:"1",tag:"後期(1) 問2 d)",type:"num",cond,cir,text:"容量リアクタンス XC の電圧降下 VC を求めよ。",ans:vary?fmt(VC):"4√2",num:VC,unit:"V",...vcCh,
+      exp:`VC = I XC = ${vary?fmt(I):"2√2"} × ${XC} = ${vary?fmt(VC):"4√2"} [V]`,src});
 
-    Q.push({sec:"1",tag:"後期(1) 問2 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",inHint:"（遅れ位相なので -45° が基本、45° でも正解扱い）",ans:`-45`,num:-45,allowAbs:true,unit:"°",
-      ch:shuf([`-45° (-π/4 遅れ)`,`45° (+π/4 進み)`,`-30° (-π/6 遅れ)`,`-60° (-π/3 遅れ)`]),ansC:`-45° (-π/4 遅れ)`,
-      exp:`tanθ = VC / VR = (-${VRc}√2) / (${VRc}√2) = -1\nθ = tan⁻¹(-1) = -π/4 = -45°（電圧が電流より45°遅れ）`,src});
+    const thCh = vary ? makeChoices(th, "°", [-th, -(90+th)]) : {ch:shuf(["-45° (-π/4 遅れ)","45° (+π/4 進み)","-30° (-π/6 遅れ)","-60° (-π/3 遅れ)"]), ansC:"-45° (-π/4 遅れ)"};
+    Q.push({sec:"1",tag:"後期(1) 問2 e)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",inHint:"（遅れ位相：マイナス推奨）",ans:vary?fmt(th):"-45",num:th,allowAbs:true,unit:"°",...thCh,
+      exp:`tanθ = -VC / VR = -${vary?fmt(VC):"4√2"} / ${vary?fmt(VR):"4√2"} = ${vary?fmt(-VC/VR):"-1"}\nθ = tan⁻¹(${vary?fmt(-VC/VR):"-1"}) = ${vary?fmt(th):"-45"}°（電圧が電流より遅れ）`,src});
 
     Q.push({sec:"1",tag:"後期(1) 問2 e) 図",type:"vec",cond,cir,text:"VR、VC、V、I のベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -482,83 +523,102 @@ function buildQuestions(vary) {
 
   // === 後期(2) 問題1：RLC直列回路（L,C,f） ===
   {
-    const R = vary ? pick([50,100,200]) : 100, V = vary ? pick([50,100,200]) : 100;
-    const I = V / R, Istr = I.toFixed(1);
-    const cond = `【RLC直列回路】R = ${R} [Ω]、L = 100 [mH]、C = 100 [μF]、f = 50 [Hz]、V = ${V} [V]`;
-    const cir = circuitSVG("rlc_s", {V:`${V}V`, XC:"C=100μF", XL:"L=100mH", R:`R=${R}Ω`});
+    const R = vary ? randInt(10, 150) : 100;
+    const L = vary ? randInt(10, 200) : 100;
+    const C = vary ? randInt(10, 200) : 100;
+    const f = vary ? pick([50, 60, 100]) : 50;
+    const V = vary ? randInt(20, 200) : 100;
+    const XL = 2 * Math.PI * f * L * 1e-3;
+    const XC = 1 / (2 * Math.PI * f * C * 1e-6);
+    const Z = Math.hypot(R, XL - XC);
+    const I = V / Z;
+    const cond = `【RLC直列回路】R = ${R} [Ω]、L = ${L} [mH]、C = ${C} [μF]、f = ${f} [Hz]、V = ${V} [V]`;
+    const cir = circuitSVG("rlc_s", {V:`${V}V`, XC:`C=${C}μF`, XL:`L=${L}mH`, R:`R=${R}Ω`});
     const src = "後期(2)プリント 問題1（授業資料 演習問題 後期(2) 解答例 p.11 解説あり）";
 
-    Q.push({sec:"2",tag:"後期(2) 問1",type:"num",cond,cir,text:"回路に流れる電流 I を求めよ。",ans:Istr,num:I,unit:"A",
-      ch:shuf([`${Istr} A`,`${(I*2).toFixed(1)} A`,`${(I/2).toFixed(2)} A`,`${(V/(R+31.4)).toFixed(2)} A`]),ansC:`${Istr} A`,
-      exp:`XL = ωL = 2πfL = 2π×50×100×10⁻³ = 31.4 [Ω]\nXC = 1/(ωC) = 1/(2πfC) = 1/(2π×50×100×10⁻⁶) = 31.8 [Ω]\nZ = √(R² + (XL - XC)²) = √(${R}² + (31.4 - 31.8)²) ≒ ${R} [Ω]\nI = V / Z = ${V} / ${R} = ${Istr} [A]`,src});
+    const iCh = vary ? makeChoices(I, "A", [V/R, V/(R+XL)]) : {ch:shuf(["1.0 A","2.0 A","0.5 A","0.76 A"]), ansC:"1.0 A"};
+    Q.push({sec:"2",tag:"後期(2) 問1",type:"num",cond,cir,text:"回路に流れる電流 I を求めよ。",ans:vary?fmt(I):"1.0",num:I,unit:"A",...iCh,
+      exp:`XL = 2πfL = 2π×${f}×${L}×10⁻³ ≒ ${fmt(XL)} [Ω]\nXC = 1/(2πfC) = 1/(2π×${f}×${C}×10⁻⁶) ≒ ${fmt(XC)} [Ω]\nZ = √(R² + (XL - XC)²) ≒ ${fmt(Z)} [Ω]\nI = V / Z = ${V} / ${fmt(Z)} ≒ ${vary?fmt(I):"1.0"} [A]`,src});
   }
 
   // === 後期(2) 問題2：RLC直列回路 ===
   {
-    const a = vary ? pick([2,3,4,5]) : 3, I = vary ? pick([2,3,4]) : 2;
-    const XC=a, XL=2*a, Rc=a, Z=2*a, V=Z*I, VRc=a*I, VL=XL*I, VC=XC*I;
-    const cond = `【RLC直列回路】XC = ${XC} [Ω]、XL = ${XL} [Ω]、R = ${Rc}√3 [Ω]、V = ${V} [V]`;
-    const cir = circuitSVG("rlc_s", {V:`${V}V`, XC:`XC=${XC}Ω`, XL:`XL=${XL}Ω`, R:`R=${Rc}√3Ω`});
+    const R = vary ? randInt(2, 20) : 3 * Math.sqrt(3);
+    const Rstr = vary ? `${R}` : `3√3`;
+    const XL = vary ? randInt(2, 20) : 6;
+    let XC = vary ? randInt(2, 20) : 3;
+    if (vary && XC === XL) XC = XL + 3;
+    const V = vary ? randInt(10, 100) : 12;
+    const Z = Math.hypot(R, XL - XC), I = V / Z, VR = R * I, VL = XL * I, VC = XC * I;
+    const th = Math.atan2(VL - VC, VR) * 180 / Math.PI;
+    const isUp = XL > XC;
+    const cond = `【RLC直列回路】XC = ${XC} [Ω]、XL = ${XL} [Ω]、R = ${Rstr} [Ω]、V = ${V} [V]`;
+    const cir = circuitSVG("rlc_s", {V:`${V}V`, XC:`XC=${XC}Ω`, XL:`XL=${XL}Ω`, R:`R=${Rstr}Ω`});
     const src = "後期(2)プリント 問題2（授業資料 演習問題 後期(2) 解答例・ヒント p.12〜13 解説あり）";
 
-    Q.push({sec:"2",tag:"後期(2) 問2 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。",ans:`${Z}`,num:Z,unit:"Ω",
-      ch:shuf([`${Z} Ω`,`${a}√3 Ω`,`${Z+a} Ω`,`${a*3} Ω`]),ansC:`${Z} Ω`,
-      exp:`Z = √(R² + (XL - XC)²)\n  = √((${Rc}√3)² + (${XL} - ${XC})²) = √(${3*a*a} + ${a*a}) = √${4*a*a} = ${Z} [Ω]`,src});
+    const zCh = vary ? makeChoices(Z, "Ω", [R+Math.abs(XL-XC), Math.hypot(R, XL+XC)]) : {ch:shuf(["6 Ω","3√3 Ω","9 Ω","12 Ω"]), ansC:"6 Ω"};
+    Q.push({sec:"2",tag:"後期(2) 問2 a)",type:"num",cond,cir,text:"合成インピーダンス Z を求めよ。",ans:vary?fmt(Z):"6",num:Z,unit:"Ω",...zCh,
+      exp:`Z = √(R² + (XL - XC)²)\n  = √((${Rstr})² + (${XL} - ${XC})²) = ${vary?fmt(Z):"6"} [Ω]`,src});
 
     Q.push({sec:"2",tag:"後期(2) 問2 a) 図",type:"vec",cond,cir,text:"R、XL、XC、Z のベクトル図として正しいものを選べ。",
       ch:shuf([
-        {l:"右にR、上にXL、下に短いXC、右上にZ",ok:true,vecs:[{dx:.9,dy:0,l:"R",ly:14},{dx:0,dy:1,l:"XL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.5,l:"XC",c:"#16a34a",lx:5,ly:6},{dx:.9,dy:.5,l:"Z",c:"#dc2626",b:1,lx:5,ly:4}]},
-        {l:"右にR、上に短いXL、下に長いXC、右下にZ",ok:false,vecs:[{dx:.9,dy:0,l:"R",ly:-5},{dx:0,dy:.5,l:"XL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-1,l:"XC",c:"#16a34a",lx:5,ly:6},{dx:.9,dy:-.5,l:"Z",c:"#dc2626",b:1,lx:5,ly:8}]},
+        {l:"右にR、上に長いXL、下に短いXC、右上にZ",ok:isUp,vecs:[{dx:.9,dy:0,l:"R",ly:14},{dx:0,dy:1,l:"XL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.5,l:"XC",c:"#16a34a",lx:5,ly:6},{dx:.9,dy:.5,l:"Z",c:"#dc2626",b:1,lx:5,ly:4}]},
+        {l:"右にR、上に短いXL、下に長いXC、右下にZ",ok:!isUp,vecs:[{dx:.9,dy:0,l:"R",ly:-5},{dx:0,dy:.5,l:"XL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-1,l:"XC",c:"#16a34a",lx:5,ly:6},{dx:.9,dy:-.5,l:"Z",c:"#dc2626",b:1,lx:5,ly:8}]},
         {l:"右にR、上にXC、下にXL、右上にZ",ok:false,vecs:[{dx:.9,dy:0,l:"R",ly:14},{dx:0,dy:1,l:"XC",c:"#16a34a",lx:5,ly:4},{dx:0,dy:-.5,l:"XL",c:"#2563eb",lx:5,ly:6},{dx:.9,dy:.5,l:"Z",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にR、上にXL+XC、右上にZ",ok:false,vecs:[{dx:.9,dy:0,l:"R",ly:14},{dx:0,dy:1,l:"XL+XC",c:"#2563eb",lx:5,ly:4},{dx:.9,dy:1,l:"Z",c:"#dc2626",b:1,lx:5,ly:4}]}
       ]),
-      exp:`R は右向き、XL は上向き、XC は下向き。XL(${XL}) > XC(${XC}) なので合成 Z は右上向きになります（授業資料 p.12）。`,src});
+      exp:`R は右向き、XL は上向き、XC は下向き。本問は ${isUp ? `XL(${XL}) > XC(${XC}) なので合成 Z は右上向き` : `XC(${XC}) > XL(${XL}) なので合成 Z は右下向き`}になります（授業資料 p.12）。`,src});
 
-    Q.push({sec:"2",tag:"後期(2) 問2 b)",type:"num",cond,cir,text:"電流 I を求めよ。",ans:`${I}`,num:I,unit:"A",
-      ch:shuf([`${I} A`,`${I*2} A`,`${I/2} A`,`${I}√3 A`]),ansC:`${I} A`,
-      exp:`I = V / Z = ${V} / ${Z} = ${I} [A]`,src});
+    const iCh = vary ? makeChoices(I, "A", [V/R, V/(XL+XC)]) : {ch:shuf(["2 A","4 A","1 A","2√3 A"]), ansC:"2 A"};
+    Q.push({sec:"2",tag:"後期(2) 問2 b)",type:"num",cond,cir,text:"電流 I を求めよ。",ans:vary?fmt(I):"2",num:I,unit:"A",...iCh,
+      exp:`I = V / Z = ${V} / ${vary?fmt(Z):"6"} = ${vary?fmt(I):"2"} [A]`,src});
 
-    Q.push({sec:"2",tag:"後期(2) 問2 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。（無理数はそのまま）",ans:`${VRc}√3`,num:VRc*Math.sqrt(3),unit:"V",
-      ch:shuf([`${VRc}√3 V`,`${VL} V`,`${VC} V`,`${VRc} V`]),ansC:`${VRc}√3 V`,
-      exp:`VR = I R = ${I} × ${Rc}√3 = ${VRc}√3 [V]`,src});
+    const vrCh = vary ? makeChoices(VR, "V", [VL, VC]) : {ch:shuf(["6√3 V","12 V","6 V","3√3 V"]), ansC:"6√3 V"};
+    Q.push({sec:"2",tag:"後期(2) 問2 c)",type:"num",cond,cir,text:"抵抗 R の電圧降下 VR を求めよ。",ans:vary?fmt(VR):"6√3",num:VR,unit:"V",...vrCh,
+      exp:`VR = I R = ${vary?fmt(I):"2"} × ${Rstr} = ${vary?fmt(VR):"6√3"} [V]`,src});
 
-    Q.push({sec:"2",tag:"後期(2) 問2 d)",type:"num",cond,cir,text:"誘導リアクタンス XL の電圧降下 VL を求めよ。",ans:`${VL}`,num:VL,unit:"V",
-      ch:shuf([`${VL} V`,`${VC} V`,`${VL/2} V`,`${VRc}√3 V`]),ansC:`${VL} V`,
-      exp:`VL = I XL = ${I} × ${XL} = ${VL} [V]`,src});
+    const vlCh = vary ? makeChoices(VL, "V", [VC, VR]) : {ch:shuf(["12 V","6 V","24 V","6√3 V"]), ansC:"12 V"};
+    Q.push({sec:"2",tag:"後期(2) 問2 d)",type:"num",cond,cir,text:"誘導リアクタンス XL の電圧降下 VL を求めよ。",ans:vary?fmt(VL):"12",num:VL,unit:"V",...vlCh,
+      exp:`VL = I XL = ${vary?fmt(I):"2"} × ${XL} = ${vary?fmt(VL):"12"} [V]`,src});
 
-    Q.push({sec:"2",tag:"後期(2) 問2 e)",type:"num",cond,cir,text:"容量リアクタンス XC の電圧降下 VC を求めよ。",ans:`${VC}`,num:VC,unit:"V",
-      ch:shuf([`${VC} V`,`${VL} V`,`${VC*3} V`,`${VRc}√3 V`]),ansC:`${VC} V`,
-      exp:`VC = I XC = ${I} × ${XC} = ${VC} [V]`,src});
+    const vcCh = vary ? makeChoices(VC, "V", [VL, VR]) : {ch:shuf(["6 V","12 V","18 V","6√3 V"]), ansC:"6 V"};
+    Q.push({sec:"2",tag:"後期(2) 問2 e)",type:"num",cond,cir,text:"容量リアクタンス XC の電圧降下 VC を求めよ。",ans:vary?fmt(VC):"6",num:VC,unit:"V",...vcCh,
+      exp:`VC = I XC = ${vary?fmt(I):"2"} × ${XC} = ${vary?fmt(VC):"6"} [V]`,src});
 
-    Q.push({sec:"2",tag:"後期(2) 問2 f)",type:"num",cond,cir,text:"VR、VL、VC から電源電圧 V を求めよ。",ans:`${V}`,num:V,unit:"V",
-      ch:shuf([`${V} V`,`${VL+VC} V`,`${VRc}√3 V`,`${V*2} V`]),ansC:`${V} V`,
-      exp:`V = √(VR² + (VL - VC)²)\n  = √((${VRc}√3)² + (${VL} - ${VC})²) = √(${3*VRc*VRc} + ${(VL-VC)**2}) = ${V} [V]`,src});
+    const vCh = vary ? makeChoices(V, "V", [VL+VC, VR+Math.abs(VL-VC)]) : {ch:shuf(["12 V","18 V","6√3 V","24 V"]), ansC:"12 V"};
+    Q.push({sec:"2",tag:"後期(2) 問2 f)",type:"num",cond,cir,text:"VR、VL、VC から電源電圧 V を求めよ。",ans:`${V}`,num:V,unit:"V",...vCh,
+      exp:`V = √(VR² + (VL - VC)²)\n  = √((${vary?fmt(VR):"6√3"})² + (${vary?fmt(VL):"12"} - ${vary?fmt(VC):"6"})²) = ${V} [V]`,src});
 
-    Q.push({sec:"2",tag:"後期(2) 問2 g)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",ans:`30`,num:30,unit:"°",
-      ch:shuf([`30°`,`60°`,`45°`,`90°`]),ansC:`30°`,
-      exp:`θ = tan⁻¹((VL - VC) / VR)\n  = tan⁻¹((${VL} - ${VC}) / (${VRc}√3)) = tan⁻¹(1/√3) = 30°`,src});
+    const thCh = vary ? makeChoices(th, "°", [-th, 90-Math.abs(th)]) : {ch:shuf(["30°","60°","45°","90°"]), ansC:"30°"};
+    Q.push({sec:"2",tag:"後期(2) 問2 g)",type:"num",cond,cir,text:"電圧 V と電流 I の位相差 θ を求めよ。",ans:vary?fmt(th):"30",num:th,allowAbs:true,unit:"°",...thCh,
+      exp:`θ = tan⁻¹((VL - VC) / VR)\n  = tan⁻¹((${vary?fmt(VL):"12"} - ${vary?fmt(VC):"6"}) / ${vary?fmt(VR):"6√3"}) = ${vary?fmt(th):"30"}°`,src});
 
     Q.push({sec:"2",tag:"後期(2) 問2 g) 図",type:"vec",cond,cir,text:"VR、VL、VC、V、I のベクトル図として正しいものを選べ。",
       ch:shuf([
-        {l:"右にI・VR、上にVL、下に短いVC、右上にV",ok:true,vecs:[{dx:.75,dy:0,l:"I",c:"#16a34a",ly:14},{dx:1.0,dy:0,l:"VR",ly:-5},{dx:0,dy:1,l:"VL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.5,l:"VC",c:"#0891b2",lx:5,ly:6},{dx:1.0,dy:.5,l:"V",c:"#dc2626",b:1,lx:5,ly:4}]},
-        {l:"右にI・VR、上に短いVL、下に長いVC、右下にV",ok:false,vecs:[{dx:.75,dy:0,l:"I",c:"#16a34a",ly:-5},{dx:1.0,dy:0,l:"VR",ly:14},{dx:0,dy:.5,l:"VL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-1,l:"VC",c:"#0891b2",lx:5,ly:6},{dx:1.0,dy:-.5,l:"V",c:"#dc2626",b:1,lx:5,ly:8}]},
+        {l:"右にI・VR、上に長いVL、下に短いVC、右上にV",ok:isUp,vecs:[{dx:.75,dy:0,l:"I",c:"#16a34a",ly:14},{dx:1.0,dy:0,l:"VR",ly:-5},{dx:0,dy:1,l:"VL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.5,l:"VC",c:"#0891b2",lx:5,ly:6},{dx:1.0,dy:.5,l:"V",c:"#dc2626",b:1,lx:5,ly:4}]},
+        {l:"右にI・VR、上に短いVL、下に長いVC、右下にV",ok:!isUp,vecs:[{dx:.75,dy:0,l:"I",c:"#16a34a",ly:-5},{dx:1.0,dy:0,l:"VR",ly:14},{dx:0,dy:.5,l:"VL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-1,l:"VC",c:"#0891b2",lx:5,ly:6},{dx:1.0,dy:-.5,l:"V",c:"#dc2626",b:1,lx:5,ly:8}]},
         {l:"右にI・VR、上にVC、下にVL、右上にV",ok:false,vecs:[{dx:.75,dy:0,l:"I",c:"#16a34a",ly:14},{dx:1.0,dy:0,l:"VR",ly:-5},{dx:0,dy:1,l:"VC",c:"#0891b2",lx:5,ly:4},{dx:0,dy:-.5,l:"VL",c:"#2563eb",lx:5,ly:6},{dx:1.0,dy:.5,l:"V",c:"#dc2626",b:1,lx:5,ly:4}]},
         {l:"右にV、上にVL、下にVC、右上にI",ok:false,vecs:[{dx:.9,dy:0,l:"V",c:"#dc2626",b:1,ly:14},{dx:0,dy:1,l:"VL",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.5,l:"VC",c:"#0891b2",lx:5,ly:6},{dx:.9,dy:.5,l:"I",c:"#16a34a",lx:5,ly:4}]}
       ]),
-      exp:`電流 I と VR を右向き、VL を上向き、VC を下向きに描きます。VL > VC なので V は右上向き（θ = 30°）です（授業資料 p.13）。`,src});
+      exp:`電流 I と VR を右向き、VL を上向き、VC を下向きに描きます。本問は ${isUp ? "VL > VC なので V は右上向き" : "VC > VL なので V は右下向き"}です（授業資料 p.13）。`,src});
   }
 
   // === 後期(3) 問題1：RL並列回路 ===
   {
-    const a = vary ? pick([1,2,4]) : 2, b = vary ? pick([1,2,3]) : 2;
-    const Yv = 1/a, Yf = a===1?"1":`1/${a}`, I=2*b, V=2*a*b;
-    const cond = `【RL並列回路】R = ${a}√2 [Ω]、XL = ${a}√2 [Ω]（b・cでは IR = ${b}√2 [A]、IL = ${b}√2 [A]）`;
-    const cir = circuitSVG("rl_p", {V:"V", R:`${a}√2Ω`, XL:`${a}√2Ω`});
+    const R = vary ? randInt(2, 20) : 2 * Math.sqrt(2);
+    const XL = vary ? randInt(2, 20) : 2 * Math.sqrt(2);
+    const Rstr = vary ? `${R}` : `2√2`, XLstr = vary ? `${XL}` : `2√2`;
+    const V = vary ? randInt(10, 100) : 8;
+    const Y = Math.hypot(1/R, 1/XL);
+    const IR = V / R, IL = V / XL, I = Math.hypot(IR, IL);
+    const IRstr = vary ? fmt(IR) : "2√2", ILstr = vary ? fmt(IL) : "2√2";
+    const cond = `【RL並列回路】R = ${Rstr} [Ω]、XL = ${XLstr} [Ω]（b・cでは IR = ${IRstr} [A]、IL = ${ILstr} [A]）`;
+    const cir = circuitSVG("rl_p", {V:"V", R:`${Rstr}Ω`, XL:`${XLstr}Ω`});
     const src = "後期(3)プリント 問題1（授業資料 演習問題 後期(3) 解答例 p.14 解説あり）";
 
-    Q.push({sec:"3",tag:"後期(3) 問1 a)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",ans:Yf,num:Yv,unit:"S",
-      ch:shuf([`${Yf} S`,`${a}√2 S`,`${Yv*2} S`,`1/${a*2} S`]),ansC:`${Yf} S`,
-      exp:`Y = 1/Z = √((1/R)² + (1/XL)²)\n  = √((1/(${a}√2))² + (1/(${a}√2))²) = ${Yf} [S]`,src});
+    const yCh = vary ? makeChoices(Y, "S", [1/R+1/XL, 1/Math.hypot(R,XL)]) : {ch:shuf(["1/2 S","2√2 S","1 S","1/4 S"]), ansC:"1/2 S"};
+    Q.push({sec:"3",tag:"後期(3) 問1 a)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",ans:vary?fmt(Y):"1/2",num:Y,unit:"S",...yCh,
+      exp:`Y = 1/Z = √((1/R)² + (1/XL)²)\n  = √((1/${Rstr})² + (1/${XLstr})²) = ${vary?fmt(Y):"1/2"} [S]`,src});
 
     Q.push({sec:"3",tag:"後期(3) 問1 a) 図",type:"vec",cond,cir,text:"YR、YL、Y のベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -569,9 +629,9 @@ function buildQuestions(vary) {
       ]),
       exp:`並列回路のアドミタンスでは YR を右向き、誘導性アドミタンス YL を下向きに描き、合成 Y は右下向きになります（授業資料 p.14）。`,src});
 
-    Q.push({sec:"3",tag:"後期(3) 問1 b)",type:"num",cond,cir,text:`IR = ${b}√2 [A]、IL = ${b}√2 [A] のとき、全電流 I を求めよ。`,ans:`${I}`,num:I,unit:"A",
-      ch:shuf([`${I} A`,`${b*2}√2 A`,`${b}√2 A`,`${I*2} A`]),ansC:`${I} A`,
-      exp:`I = √(IR² + IL²) = √((${b}√2)² + (${b}√2)²) = ${I} [A]`,src});
+    const iCh = vary ? makeChoices(I, "A", [IR+IL, Math.abs(IR-IL)]) : {ch:shuf(["4 A","4√2 A","2√2 A","8 A"]), ansC:"4 A"};
+    Q.push({sec:"3",tag:"後期(3) 問1 b)",type:"num",cond,cir,text:`IR = ${IRstr} [A]、IL = ${ILstr} [A] のとき、全電流 I を求めよ。`,ans:vary?fmt(I):"4",num:I,unit:"A",...iCh,
+      exp:`I = √(IR² + IL²) = √((${IRstr})² + (${ILstr})²) = ${vary?fmt(I):"4"} [A]`,src});
 
     Q.push({sec:"3",tag:"後期(3) 問1 b) 図",type:"vec",cond,cir,text:"IR、IL、I のベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -582,9 +642,9 @@ function buildQuestions(vary) {
       ]),
       exp:`電圧 V を基準（右向き）とし、IR は同相（右向き）、コイル電流 IL は90°遅れ（下向き）、全電流 I は右下向きになります（授業資料 p.14）。`,src});
 
-    Q.push({sec:"3",tag:"後期(3) 問1 c)",type:"num",cond,cir,text:"VR、VL、電源電圧 V の値を求めよ。（並列なのですべて同じ値）",ans:`${V}`,num:V,unit:"V",
-      ch:shuf([`${V} V`,`${V/2} V`,`${V}√2 V`,`${V*2} V`]),ansC:`${V} V`,
-      exp:`VR = R IR = ${a}√2 × ${b}√2 = ${V} [V]\nVL = XL IL = ${a}√2 × ${b}√2 = ${V} [V]\nV = Z I = I / Y = ${I} × ${a} = ${V} [V]`,src});
+    const vCh = vary ? makeChoices(V, "V", [I*R, I*XL]) : {ch:shuf(["8 V","4 V","8√2 V","16 V"]), ansC:"8 V"};
+    Q.push({sec:"3",tag:"後期(3) 問1 c)",type:"num",cond,cir,text:"VR、VL、電源電圧 V の値を求めよ。（並列なのですべて同じ値）",ans:`${V}`,num:V,unit:"V",...vCh,
+      exp:`VR = R IR = ${Rstr} × ${IRstr} = ${V} [V]\nVL = XL IL = ${XLstr} × ${ILstr} = ${V} [V]\nV = I / Y = ${vary?fmt(I):"4"} / ${vary?fmt(Y):"0.5"} = ${V} [V]`,src});
 
     Q.push({sec:"3",tag:"後期(3) 問1 c) 図",type:"vec",cond,cir,text:"並列回路における VR、VL、V の電圧ベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -598,17 +658,19 @@ function buildQuestions(vary) {
 
   // === 後期(3) 問題2：RC並列回路 ===
   {
-    const a = vary ? pick([1,2]) : 1, m = vary ? pick([1,2,3]) : 1;
-    const R=a, XCs=a===1?"√3":`${a}√3`, V=3*a*m;
-    const Ynum=2/(a*Math.sqrt(3)), Ydisp=a===1?"2√3/3":"√3/3";
-    const Ic=2*m, IR=3*m, ICc=m;
-    const cond = `【RC並列回路】R = ${R} [Ω]、XC = ${XCs} [Ω]（b・cでは V = ${V} [V]）`;
-    const cir = circuitSVG("rc_p", {V:`${V}V`, R:`${R}Ω`, XC:`${XCs}Ω`});
+    const R = vary ? randInt(2, 20) : 1;
+    const XC = vary ? randInt(2, 20) : Math.sqrt(3);
+    const XCstr = vary ? `${XC}` : "√3";
+    const V = vary ? randInt(10, 100) : 3;
+    const Y = Math.hypot(1/R, 1/XC);
+    const IR = V / R, IC = V / XC, I = Y * V;
+    const cond = `【RC並列回路】R = ${R} [Ω]、XC = ${XCstr} [Ω]（b・cでは V = ${V} [V]）`;
+    const cir = circuitSVG("rc_p", {V:`${V}V`, R:`${R}Ω`, XC:`${XCstr}Ω`});
     const src = "後期(3)プリント 問題2（授業資料 演習問題 後期(3) 解答例 解説あり）";
 
-    Q.push({sec:"3",tag:"後期(3) 問2 a)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",inHint:"（2√3/3 や 2/√3 いずれも可）",ans:Ydisp,num:Ynum,unit:"S",
-      ch:shuf([`${Ydisp} S`,`${a===1?"2":"1"} S`,`${a===1?"√3":"√3/2"} S`,`1/2 S`]),ansC:`${Ydisp} S`,
-      exp:`Y = √((1/R)² + (1/XC)²)\n  = √((1/${R})² + (1/${XCs})²) = ${Ydisp} [S]`,src});
+    const yCh = vary ? makeChoices(Y, "S", [1/R+1/XC, 1/Math.hypot(R,XC)]) : {ch:shuf(["2√3/3 S","2 S","√3 S","1/2 S"]), ansC:"2√3/3 S"};
+    Q.push({sec:"3",tag:"後期(3) 問2 a)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",inHint:vary?"":"（2√3/3 や 2/√3 いずれも可）",ans:vary?fmt(Y):"2√3/3",num:Y,unit:"S",...yCh,
+      exp:`Y = √((1/R)² + (1/XC)²)\n  = √((1/${R})² + (1/${XCstr})²) = ${vary?fmt(Y):"2√3/3"} [S]`,src});
 
     Q.push({sec:"3",tag:"後期(3) 問2 a) 図",type:"vec",cond,cir,text:"YR、YC、Y のベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -619,9 +681,9 @@ function buildQuestions(vary) {
       ]),
       exp:`コンデンサの電流は90°進むため、容量性アドミタンス YC は上向き、YR は右向き、合成 Y は右上向きになります（授業資料 解答例）。`,src});
 
-    Q.push({sec:"3",tag:"後期(3) 問2 b)",type:"num",cond,cir,text:`V = ${V} [V] のとき、全電流 I を求めよ。（無理数はそのまま）`,ans:`${Ic}√3`,num:Ic*Math.sqrt(3),unit:"A",
-      ch:shuf([`${Ic}√3 A`,`${IR} A`,`${ICc}√3 A`,`${Ic*2} A`]),ansC:`${Ic}√3 A`,
-      exp:`I = Y V = (${Ydisp}) × ${V} = ${Ic}√3 [A]\n（各枝：IR = V/R = ${IR} [A]、IC = V/XC = ${ICc===1?"√3":ICc+"√3"} [A]）`,src});
+    const iCh = vary ? makeChoices(I, "A", [IR+IC, IR, IC]) : {ch:shuf(["2√3 A","3 A","√3 A","4 A"]), ansC:"2√3 A"};
+    Q.push({sec:"3",tag:"後期(3) 問2 b)",type:"num",cond,cir,text:`V = ${V} [V] のとき、全電流 I を求めよ。`,ans:vary?fmt(I):"2√3",num:I,unit:"A",...iCh,
+      exp:`I = Y V = ${vary?fmt(Y):"2√3/3"} × ${V} = ${vary?fmt(I):"2√3"} [A]\n（各枝：IR = V/R = ${fmt(IR)} [A]、IC = V/XC = ${vary?fmt(IC):"√3"} [A]）`,src});
 
     Q.push({sec:"3",tag:"後期(3) 問2 b) 図",type:"vec",cond,cir,text:"IR、IC、I のベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -632,9 +694,9 @@ function buildQuestions(vary) {
       ]),
       exp:`電圧 V を右向き（基準）とし、IR は同相（右向き）、IC は90°進み（上向き）、全電流 I は右上向きになります（授業資料 解答例）。`,src});
 
-    Q.push({sec:"3",tag:"後期(3) 問2 c)",type:"num",cond,cir,text:"VR、VC、電源電圧 V の値を求めよ。",ans:`${V}`,num:V,unit:"V",
-      ch:shuf([`${V} V`,`${V*2} V`,`${Ic}√3 V`,`${V/3} V`]),ansC:`${V} V`,
-      exp:`VR = R IR = ${R} × ${IR} = ${V} [V]\nVC = XC IC = ${XCs} × ${ICc===1?"√3":ICc+"√3"} = ${V} [V]\nV = I / Y = ${V} [V]`,src});
+    const vCh = vary ? makeChoices(V, "V", [V*2, I]) : {ch:shuf(["3 V","6 V","2√3 V","1 V"]), ansC:"3 V"};
+    Q.push({sec:"3",tag:"後期(3) 問2 c)",type:"num",cond,cir,text:"VR、VC、電源電圧 V の値を求めよ。",ans:`${V}`,num:V,unit:"V",...vCh,
+      exp:`並列回路なので VR = VC = V = ${V} [V] です。`,src});
 
     Q.push({sec:"3",tag:"後期(3) 問2 c) 図",type:"vec",cond,cir,text:"並列回路における VR、VC、V の電圧ベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -648,68 +710,75 @@ function buildQuestions(vary) {
 
   // === 後期(4) 問題1：RLC並列回路 ===
   {
-    const m = vary ? pick([1,2,3]) : 1;
-    const Vc=2*m, IRc=2*m, IL=6*m, IC=12*m, Ic=4*m;
-    const cond = `【RLC並列回路】R = 1 [Ω]、XL = 1/√3 [Ω]、XC = 1/(2√3) [Ω]、V = ${Vc}√3 [V]`;
-    const cir = circuitSVG("rlc_p", {V:`${Vc}√3`, R:"R", XL:"XL", XC:"XC"});
+    const R = vary ? randInt(1, 12) : 1;
+    const XL = vary ? randInt(1, 12) : 1 / Math.sqrt(3);
+    let XC = vary ? randInt(1, 12) : 1 / (2 * Math.sqrt(3));
+    if (vary && XC === XL) XC = XL + 2;
+    const XLstr = vary ? `${XL}` : "1/√3", XCstr = vary ? `${XC}` : "1/(2√3)";
+    const V = vary ? randInt(10, 100) : 2 * Math.sqrt(3);
+    const Vstr = vary ? `${V}` : "2√3";
+    const YR = 1/R, YL = 1/XL, YC = 1/XC;
+    const Y = Math.hypot(YR, YC - YL);
+    const IR = YR * V, IL = YL * V, IC = YC * V, I = Y * V;
+    const th = Math.atan2(IC - IL, IR) * 180 / Math.PI;
+    const isUp = YC > YL;
+    const cond = `【RLC並列回路】R = ${R} [Ω]、XL = ${XLstr} [Ω]、XC = ${XCstr} [Ω]、V = ${Vstr} [V]`;
+    const cir = circuitSVG("rlc_p", {V:Vstr, R:`${R}Ω`, XL:vary?`${XL}Ω`:"XL", XC:vary?`${XC}Ω`:"XC"});
     const src = "後期(4)プリント 問題1（後期第6回授業資料 演習問題 後期(4) 解答例 解説あり）";
 
-    Q.push({sec:"4",tag:"後期(4) 問1 (1)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",ans:`2`,num:2,unit:"S",
-      ch:shuf([`2 S`,`√3 S`,`4 S`,`2√3 S`]),ansC:`2 S`,
-      exp:`YR = 1/R = 1 [S]、YL = 1/XL = √3 [S]、YC = 1/XC = 2√3 [S]\nY = √(YR² + (YC - YL)²)\n  = √(1² + (2√3 - √3)²) = √(1 + 3) = 2 [S]`,src});
+    const yCh = vary ? makeChoices(Y, "S", [YR+Math.abs(YC-YL), Math.hypot(YR, YC+YL)]) : {ch:shuf(["2 S","√3 S","4 S","2√3 S"]), ansC:"2 S"};
+    Q.push({sec:"4",tag:"後期(4) 問1 (1)",type:"num",cond,cir,text:"合成アドミタンス Y を求めよ。",ans:vary?fmt(Y):"2",num:Y,unit:"S",...yCh,
+      exp:`YR = 1/R = ${fmt(YR)} [S]、YL = 1/XL = ${vary?fmt(YL):"√3"} [S]、YC = 1/XC = ${vary?fmt(YC):"2√3"} [S]\nY = √(YR² + (YC - YL)²) = ${vary?fmt(Y):"2"} [S]`,src});
 
     Q.push({sec:"4",tag:"後期(4) 問1 (1) 図",type:"vec",cond,cir,text:"YR、YL、YC、Y のベクトル図として正しいものを選べ。",
       ch:shuf([
-        {l:"右にYR、上にYC(2√3)、下にYL(√3)、右上にY",ok:true,vecs:[{dx:.65,dy:0,l:"YR",ly:14},{dx:0,dy:1.05,l:"YC",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.55,l:"YL",c:"#16a34a",lx:5,ly:6},{dx:.65,dy:.55,l:"Y",c:"#dc2626",b:1,lx:5,ly:4}]},
+        {l:"右にYR、上に長いYC、下に短いYL、右上にY",ok:isUp,vecs:[{dx:.65,dy:0,l:"YR",ly:14},{dx:0,dy:1.05,l:"YC",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.55,l:"YL",c:"#16a34a",lx:5,ly:6},{dx:.65,dy:.55,l:"Y",c:"#dc2626",b:1,lx:5,ly:4}]},
+        {l:"右にYR、上に短いYC、下に長いYL、右下にY",ok:!isUp,vecs:[{dx:.65,dy:0,l:"YR",ly:-5},{dx:0,dy:.55,l:"YC",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-1.05,l:"YL",c:"#16a34a",lx:5,ly:6},{dx:.65,dy:-.55,l:"Y",c:"#dc2626",b:1,lx:5,ly:8}]},
         {l:"右にYR、上にYL、下にYC、右上にY",ok:false,vecs:[{dx:.65,dy:0,l:"YR",ly:14},{dx:0,dy:1.05,l:"YL",c:"#16a34a",lx:5,ly:4},{dx:0,dy:-.55,l:"YC",c:"#2563eb",lx:5,ly:6},{dx:.65,dy:.55,l:"Y",c:"#dc2626",b:1,lx:5,ly:4}]},
-        {l:"右にYR、上にYC、下にYL、右下にY",ok:false,vecs:[{dx:.65,dy:0,l:"YR",ly:-5},{dx:0,dy:.55,l:"YC",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-1.05,l:"YL",c:"#16a34a",lx:5,ly:6},{dx:.65,dy:-.55,l:"Y",c:"#dc2626",b:1,lx:5,ly:8}]},
         {l:"右にYR、上にYC+YL、右上にY",ok:false,vecs:[{dx:.65,dy:0,l:"YR",ly:14},{dx:0,dy:1.05,l:"YC+YL",c:"#2563eb",lx:5,ly:4},{dx:.65,dy:1.05,l:"Y",c:"#dc2626",b:1,lx:5,ly:4}]}
       ]),
-      exp:`YR=1（右）、YC=2√3（上）、YL=√3（下）。YC - YL = √3 が上に残るため、合成 Y は右上向きになります（後期第6回授業資料）。`,src});
+      exp:`YR（右）、YC（上）、YL（下）。本問は ${isUp ? "YC > YL なので合成 Y は右上向き" : "YL > YC なので合成 Y は右下向き"}になります（後期第6回授業資料）。`,src});
 
-    Q.push({sec:"4",tag:"後期(4) 問1 (2)",type:"num",cond,cir,text:`V = ${Vc}√3 [V] のとき、全電流 I を求めよ。（無理数はそのまま）`,ans:`${Ic}√3`,num:Ic*Math.sqrt(3),unit:"A",
-      ch:shuf([`${Ic}√3 A`,`${IC} A`,`${IL} A`,`${Vc}√3 A`]),ansC:`${Ic}√3 A`,
-      exp:`IR = YR・V = 1 × ${Vc}√3 = ${IRc}√3 [A]\nIL = YL・V = √3 × ${Vc}√3 = ${IL} [A]\nIC = YC・V = 2√3 × ${Vc}√3 = ${IC} [A]\nI = Y・V = 2 × ${Vc}√3 = ${Ic}√3 [A]`,src});
+    const iCh = vary ? makeChoices(I, "A", [IR+Math.abs(IC-IL), IC, IL]) : {ch:shuf(["4√3 A","12 A","6 A","2√3 A"]), ansC:"4√3 A"};
+    Q.push({sec:"4",tag:"後期(4) 問1 (2)",type:"num",cond,cir,text:`V = ${Vstr} [V] のとき、全電流 I を求めよ。`,ans:vary?fmt(I):"4√3",num:I,unit:"A",...iCh,
+      exp:`IR = YR・V = ${vary?fmt(IR):"2√3"} [A]、IL = YL・V = ${fmt(IL)} [A]、IC = YC・V = ${fmt(IC)} [A]\nI = Y・V = ${vary?fmt(I):"4√3"} [A]`,src});
 
     Q.push({sec:"4",tag:"後期(4) 問1 (2) 図",type:"vec",cond,cir,text:"IR、IL、IC、I のベクトル図として正しいものを選べ。",
       ch:shuf([
-        {l:"右にIR、上にIC、下に短いIL、右上にI",ok:true,vecs:[{dx:.65,dy:0,l:"IR",ly:14},{dx:0,dy:1.05,l:"IC",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.55,l:"IL",c:"#16a34a",lx:5,ly:6},{dx:.65,dy:.55,l:"I",c:"#dc2626",b:1,lx:5,ly:4}]},
+        {l:"右にIR、上に長いIC、下に短いIL、右上にI",ok:isUp,vecs:[{dx:.65,dy:0,l:"IR",ly:14},{dx:0,dy:1.05,l:"IC",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.55,l:"IL",c:"#16a34a",lx:5,ly:6},{dx:.65,dy:.55,l:"I",c:"#dc2626",b:1,lx:5,ly:4}]},
+        {l:"右にIR、上に短いIC、下に長いIL、右下にI",ok:!isUp,vecs:[{dx:.65,dy:0,l:"IR",ly:-5},{dx:0,dy:.55,l:"IC",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-1.05,l:"IL",c:"#16a34a",lx:5,ly:6},{dx:.65,dy:-.55,l:"I",c:"#dc2626",b:1,lx:5,ly:8}]},
         {l:"右にIR、上にIL、下にIC、右上にI",ok:false,vecs:[{dx:.65,dy:0,l:"IR",ly:14},{dx:0,dy:1.05,l:"IL",c:"#16a34a",lx:5,ly:4},{dx:0,dy:-.55,l:"IC",c:"#2563eb",lx:5,ly:6},{dx:.65,dy:.55,l:"I",c:"#dc2626",b:1,lx:5,ly:4}]},
-        {l:"右にIR、上にIC、下にIL、右下にI",ok:false,vecs:[{dx:.65,dy:0,l:"IR",ly:-5},{dx:0,dy:.55,l:"IC",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-1.05,l:"IL",c:"#16a34a",lx:5,ly:6},{dx:.65,dy:-.55,l:"I",c:"#dc2626",b:1,lx:5,ly:8}]},
         {l:"右にI、上にIC、下にIL、右上にIR",ok:false,vecs:[{dx:.7,dy:0,l:"I",c:"#dc2626",b:1,ly:14},{dx:0,dy:.95,l:"IC",c:"#2563eb",lx:5,ly:4},{dx:0,dy:-.5,l:"IL",c:"#16a34a",lx:5,ly:6},{dx:.6,dy:.5,l:"IR",lx:5,ly:4}]}
       ]),
-      exp:`IR（右）、IC=${IC}（上）、IL=${IL}（下）。IC > IL なので合成電流 I は右上向きになります（後期第6回授業資料）。`,src});
+      exp:`IR（右）、IC（上）、IL（下）。本問は ${isUp ? "IC > IL なので全電流 I は右上向き" : "IL > IC なので全電流 I は右下向き"}になります（後期第6回授業資料）。`,src});
 
-    Q.push({sec:"4",tag:"後期(4) 問1 (3)",type:"num",cond,cir,text:"V と I の位相差 θ を求めよ。",ans:`60`,num:60,unit:"°",
-      ch:shuf([`60°`,`30°`,`45°`,`90°`]),ansC:`60°`,
-      exp:`θ = tan⁻¹((IC - IL) / IR)\n  = tan⁻¹((${IC} - ${IL}) / (${IRc}√3)) = tan⁻¹(√3) = 60°`,src});
+    const thCh = vary ? makeChoices(th, "°", [-th, 90-Math.abs(th)]) : {ch:shuf(["60°","30°","45°","90°"]), ansC:"60°"};
+    Q.push({sec:"4",tag:"後期(4) 問1 (3)",type:"num",cond,cir,text:"V と I の位相差 θ を求めよ。",ans:vary?fmt(th):"60",num:th,allowAbs:true,unit:"°",...thCh,
+      exp:`θ = tan⁻¹((IC - IL) / IR) = ${vary?fmt(th):"60"}°`,src});
   }
 
   // === 後期(5) 問題1：RLC直列共振回路 ===
   {
-    const sets = [
-      {R:10, L:10, C:4,  V:20, w0s:"5×10³"},
-      {R:5,  L:10, C:1,  V:15, w0s:"10×10³"},
-      {R:20, L:40, C:1,  V:60, w0s:"5×10³"},
-      {R:5,  L:10, C:16, V:20, w0s:"2.5×10³"}
-    ];
-    const p = vary ? pick(sets) : sets[0];
-    const w0 = Math.round(1/Math.sqrt(p.L*1e-3*p.C*1e-6));
-    const XL = Math.round(w0*p.L*1e-3), Z=p.R, I=p.V/Z, VR=p.V, VL=XL*I, Qv=XL/p.R;
-    const cond = `【RLC直列共振回路】R = ${p.R} [Ω]、L = ${p.L} [mH]、C = ${p.C} [μF]、V = ${p.V} [V]`;
-    const cir = circuitSVG("rlc_res", {V:`${p.V}V`, C:`${p.C}μF`, L:`${p.L}mH`, R:`${p.R}Ω`});
+    const R = vary ? randInt(2, 50) : 10;
+    const L = vary ? randInt(1, 100) : 10;
+    const C = vary ? randInt(1, 100) : 4;
+    const V = vary ? randInt(5, 100) : 20;
+    const w0 = 1 / Math.sqrt((L * 1e-3) * (C * 1e-6));
+    const XL = w0 * L * 1e-3, Z = R, I = V / Z, VR = V, VL = XL * I, Qv = XL / R;
+    const cond = `【RLC直列共振回路】R = ${R} [Ω]、L = ${L} [mH]、C = ${C} [μF]、V = ${V} [V]`;
+    const cir = circuitSVG("rlc_res", {V:`${V}V`, C:`${C}μF`, L:`${L}mH`, R:`${R}Ω`});
     const src = "後期(5)プリント 問題1（授業資料 演習問題 後期(5) 解答例 p.11〜12 解説あり）";
 
-    Q.push({sec:"5",tag:"後期(5) 問1 a)",type:"num",cond,cir,text:"共振角周波数 ω₀ を求めよ。",inHint:"（5000 や 5×10^3 どちらも可）",ans:`${w0}`,num:w0,unit:"rad/s",
-      ch:shuf([`${p.w0s} rad/s (${w0})`,`${w0/2} rad/s`,`${w0*2} rad/s`,`${w0/10} rad/s`]),ansC:`${p.w0s} rad/s (${w0})`,
-      exp:`ω₀ = 1 / √(LC)\n   = 1 / √(${p.L}×10⁻³ × ${p.C}×10⁻⁶) = ${p.w0s} (= ${w0}) [rad/s]`,src});
+    const wCh = vary ? makeChoices(w0, "rad/s", [w0/2, w0*2]) : {ch:shuf(["5×10³ rad/s (5000)","2500 rad/s","10000 rad/s","500 rad/s"]), ansC:"5×10³ rad/s (5000)"};
+    Q.push({sec:"5",tag:"後期(5) 問1 a)",type:"num",cond,cir,text:"共振角周波数 ω₀ を求めよ。",inHint:vary?"":"（5000rad/s や 5×10^3rad/s どちらも可）",ans:vary?fmt(w0):"5000",num:w0,unit:"rad/s",...wCh,
+      exp:`ω₀ = 1 / √(LC)\n   = 1 / √(${L}×10⁻³ × ${C}×10⁻⁶) ≒ ${vary?fmt(w0):"5×10³ (= 5000)"} [rad/s]`,src});
 
-    Q.push({sec:"5",tag:"後期(5) 問1 b)",type:"num",cond,cir,text:"共振時の誘導リアクタンス XL（= 容量リアクタンス XC）を求めよ。",ans:`${XL}`,num:XL,unit:"Ω",
-      ch:shuf([`${XL} Ω`,`${p.R} Ω`,`${XL*2} Ω`,`${XL/2} Ω`]),ansC:`${XL} Ω`,
-      exp:`XL = ω₀L = ${p.w0s} × ${p.L}×10⁻³ = ${XL} [Ω]\nXC = 1/(ω₀C) = 1/(${p.w0s} × ${p.C}×10⁻⁶) = ${XL} [Ω]`,src});
+    const xlCh = vary ? makeChoices(XL, "Ω", [R, XL*2]) : {ch:shuf(["50 Ω","10 Ω","100 Ω","25 Ω"]), ansC:"50 Ω"};
+    Q.push({sec:"5",tag:"後期(5) 問1 b)",type:"num",cond,cir,text:"共振時の誘導リアクタンス XL（= 容量リアクタンス XC）を求めよ。",ans:vary?fmt(XL):"50",num:XL,unit:"Ω",...xlCh,
+      exp:`XL = ω₀L = ${fmt(w0)} × ${L}×10⁻³ ≒ ${vary?fmt(XL):"50"} [Ω]\n（共振時は XC = XL）`,src});
 
-    Q.push({sec:"5",tag:"後期(5) 問1 b)",type:"num",cond,cir,text:"共振時の合成インピーダンス Z を求めよ。",ans:`${Z}`,num:Z,unit:"Ω",
-      ch:shuf([`${Z} Ω`,`${XL} Ω`,`${Z+XL} Ω`,`0 Ω`]),ansC:`${Z} Ω`,
+    const zCh = vary ? makeChoices(Z, "Ω", [XL, Z+XL]) : {ch:shuf(["10 Ω","50 Ω","60 Ω","0 Ω"]), ansC:"10 Ω"};
+    Q.push({sec:"5",tag:"後期(5) 問1 b)",type:"num",cond,cir,text:"共振時の合成インピーダンス Z を求めよ。",ans:`${Z}`,num:Z,unit:"Ω",...zCh,
       exp:`Z = √(R² + (XL - XC)²) = √(R²) = R = ${Z} [Ω]`,src});
 
     Q.push({sec:"5",tag:"後期(5) 問1 c) 図",type:"vec",cond,cir,text:"共振時のインピーダンスベクトル図として正しいものを選べ。",
@@ -721,13 +790,13 @@ function buildQuestions(vary) {
       ]),
       exp:`共振時は XL = XC で上下に打ち消し合うため、右向きの R と合成インピーダンス Z が一致します（授業資料 p.11）。`,src});
 
-    Q.push({sec:"5",tag:"後期(5) 問1 d)",type:"num",cond,cir,text:"共振時の抵抗の電圧降下 VR を求めよ。",ans:`${VR}`,num:VR,unit:"V",
-      ch:shuf([`${VR} V`,`${VL} V`,`${VR/2} V`,`0 V`]),ansC:`${VR} V`,
-      exp:`I = V / Z = ${p.V} / ${Z} = ${I} [A]\nVR = R I = ${p.R} × ${I} = ${VR} [V]`,src});
+    const vrCh = vary ? makeChoices(VR, "V", [VL, VR/2]) : {ch:shuf(["20 V","100 V","10 V","0 V"]), ansC:"20 V"};
+    Q.push({sec:"5",tag:"後期(5) 問1 d)",type:"num",cond,cir,text:"共振時の抵抗の電圧降下 VR を求めよ。",ans:`${VR}`,num:VR,unit:"V",...vrCh,
+      exp:`I = V / Z = ${V} / ${Z} = ${fmt(I)} [A]\nVR = R I = ${R} × ${fmt(I)} = ${VR} [V]`,src});
 
-    Q.push({sec:"5",tag:"後期(5) 問1 d)",type:"num",cond,cir,text:"共振時のコイルの電圧降下 VL（= コンデンサの電圧降下 VC）を求めよ。",ans:`${VL}`,num:VL,unit:"V",
-      ch:shuf([`${VL} V`,`${VR} V`,`${VL/2} V`,`${XL} V`]),ansC:`${VL} V`,
-      exp:`I = V / Z = ${I} [A]\nVL = XL I = ${XL} × ${I} = ${VL} [V]\nVC = XC I = ${XL} × ${I} = ${VL} [V]`,src});
+    const vlCh = vary ? makeChoices(VL, "V", [VR, XL]) : {ch:shuf(["100 V","20 V","50 V","200 V"]), ansC:"100 V"};
+    Q.push({sec:"5",tag:"後期(5) 問1 d)",type:"num",cond,cir,text:"共振時のコイルの電圧降下 VL（= コンデンサの電圧降下 VC）を求めよ。",ans:vary?fmt(VL):"100",num:VL,unit:"V",...vlCh,
+      exp:`I = V / Z = ${fmt(I)} [A]\nVL = XL I = ${fmt(XL)} × ${fmt(I)} ≒ ${vary?fmt(VL):"100"} [V]\n（共振時は VC = VL）`,src});
 
     Q.push({sec:"5",tag:"後期(5) 問1 e) 図",type:"vec",cond,cir,text:"共振時の電圧ベクトル図として正しいものを選べ。",
       ch:shuf([
@@ -738,9 +807,9 @@ function buildQuestions(vary) {
       ]),
       exp:`共振時は VL = VC で上下に打ち消し合うため、右向きの VR と電源電圧 V が一致します（授業資料 p.12）。`,src});
 
-    Q.push({sec:"5",tag:"後期(5) 問1 f)",type:"num",cond,cir,text:"回路の Q の値を求めよ。",inHint:"（単位なし）",ans:`${Qv}`,num:Qv,unit:"",
-      ch:shuf([`${Qv}`,`${Qv*2}`,`${Qv/2}`,`${p.R}`]),ansC:`${Qv}`,
-      exp:`Q = ω₀L / R = 1 / (Rω₀C) = ${XL} / ${p.R} = ${Qv}`,src});
+    const qCh = vary ? makeChoices(Qv, "", [R, XL]) : {ch:shuf(["5","10","2.5","20"]), ansC:"5"};
+    Q.push({sec:"5",tag:"後期(5) 問1 f)",type:"num",cond,cir,text:"回路の Q の値を求めよ。",inHint:"（単位なし）",ans:vary?fmt(Qv):"5",num:Qv,unit:"",...qCh,
+      exp:`Q = ω₀L / R = 1 / (Rω₀C) = ${fmt(XL)} / ${R} ≒ ${vary?fmt(Qv):"5"}`,src});
   }
   return Q;
 }
